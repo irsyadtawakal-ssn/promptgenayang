@@ -107,6 +107,7 @@ if (referenceImage) {
         if (files.length > 0) {
             handleMultipleImages(files);
         }
+        referenceImage.value = ''; // Reset so change fires again
     });
 }
 
