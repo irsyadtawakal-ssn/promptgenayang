@@ -56,17 +56,17 @@ const styleChips = document.querySelectorAll('.style-chip');
 const imageUploadArea = document.getElementById('imageUploadArea');
 const uploadBox = document.getElementById('uploadBox');
 const referenceImage = document.getElementById('referenceImage');
-const imagePreview = document.getElementById('imagePreview');
-const previewImg = document.getElementById('previewImg');
-const removeImageBtn = document.getElementById('removeImageBtn');
+const imageGrid = document.getElementById('imageGrid');
+const imageCounter = document.getElementById('imageCounter');
 
 // Analysis elements
 const analysisResult = document.getElementById('analysisResult');
 const analysisContent = document.getElementById('analysisContent');
 
 // State
-let currentImageData = null; // { base64, mimeType }
-let currentAnalysis = null;
+const MAX_IMAGES = 5;
+let imageDataList = []; // [{ base64, mimeType, previewUrl }]
+let analysisResults = []; // [{ analysis object }]
 
 // ========================================
 // Image Upload Handling
@@ -77,7 +77,7 @@ hasReference.addEventListener('change', () => {
         imageUploadArea.style.display = hasReference.checked ? 'block' : 'none';
     }
     if (!hasReference.checked) {
-        clearImageState();
+        clearAllImages();
     }
 });
 
@@ -96,133 +96,164 @@ if (uploadBox) {
     uploadBox.addEventListener('drop', (e) => {
         e.preventDefault();
         uploadBox.classList.remove('dragover');
-        const file = e.dataTransfer.files[0];
-        if (file && file.type.startsWith('image/')) {
-            handleImageUpload(file);
-        }
+        const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+        handleMultipleImages(files);
     });
 }
 
 if (referenceImage) {
     referenceImage.addEventListener('change', (e) => {
-        const file = e.target.files[0];
-        if (file) {
-            handleImageUpload(file);
+        const files = Array.from(e.target.files);
+        if (files.length > 0) {
+            handleMultipleImages(files);
         }
     });
 }
 
-if (removeImageBtn) {
-    removeImageBtn.addEventListener('click', () => {
-        clearImageState();
+function handleMultipleImages(files) {
+    const slotsAvailable = MAX_IMAGES - imageDataList.length;
+    const filesToAdd = files.slice(0, slotsAvailable);
+
+    filesToAdd.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const dataUrl = e.target.result;
+            const base64 = dataUrl.split(',')[1];
+            const entry = {
+                base64,
+                mimeType: file.type,
+                previewUrl: dataUrl
+            };
+            imageDataList.push(entry);
+            renderImageGrid();
+            // Auto-analyze each new image
+            analyzeImage(imageDataList.length - 1);
+        };
+        reader.readAsDataURL(file);
     });
 }
 
-function clearImageState() {
-    previewImg.src = '';
-    imagePreview.style.display = 'none';
-    uploadBox.style.display = 'flex';
-    referenceImage.value = '';
-    currentImageData = null;
-    currentAnalysis = null;
+function clearAllImages() {
+    imageDataList = [];
+    analysisResults = [];
+    renderImageGrid();
     if (analysisResult) {
         analysisResult.style.display = 'none';
     }
+    referenceImage.value = '';
 }
 
-function handleImageUpload(file) {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-        const dataUrl = e.target.result;
-        previewImg.src = dataUrl;
-        imagePreview.style.display = 'block';
-        uploadBox.style.display = 'none';
+function removeImage(index) {
+    imageDataList.splice(index, 1);
+    analysisResults.splice(index, 1);
+    renderImageGrid();
+    updateAnalysisDisplay();
+}
 
-        // Store base64 data for API use
-        const base64 = dataUrl.split(',')[1];
-        currentImageData = {
-            base64: base64,
-            mimeType: file.type
-        };
+function renderImageGrid() {
+    if (!imageGrid) return;
 
-        // Reset previous analysis
-        currentAnalysis = null;
-        if (analysisResult) {
-            analysisResult.style.display = 'none';
+    imageGrid.innerHTML = imageDataList.map((img, i) => `
+        <div class="image-thumb">
+            <img src="${img.previewUrl}" alt="Reference ${i + 1}">
+            <button class="remove-thumb-btn" onclick="removeImage(${i})" title="Remove">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+        </div>
+    `).join('');
+
+    // Show/hide upload box based on capacity
+    if (uploadBox) {
+        uploadBox.style.display = imageDataList.length >= MAX_IMAGES ? 'none' : 'flex';
+    }
+
+    // Update counter
+    if (imageCounter) {
+        if (imageDataList.length > 0) {
+            imageCounter.textContent = `${imageDataList.length}/${MAX_IMAGES} images`;
+        } else {
+            imageCounter.textContent = '';
         }
-
-        // Auto-analyze the image
-        analyzeUploadedImage();
-    };
-    reader.readAsDataURL(file);
+    }
 }
 
 // ========================================
 // Image Analysis
 // ========================================
 
-async function analyzeUploadedImage() {
-    if (!currentImageData) return;
+async function analyzeImage(index) {
+    const imgData = imageDataList[index];
+    if (!imgData) return;
 
-    // Show loading state
+    // Show loading
     if (analysisResult) {
         analysisResult.style.display = 'block';
         analysisResult.className = 'analysis-result loading';
         analysisContent.innerHTML = `
             <div class="analysis-loading">
                 <span class="analysis-spinner">🔍</span>
-                <span>Analyzing image with Gemini Vision...</span>
+                <span>Analyzing image ${index + 1}/${imageDataList.length}...</span>
             </div>
         `;
     }
 
     try {
         const gemini = new GeminiAPI(GEMINI_API_KEY);
-        const analysis = await gemini.analyzeImage(currentImageData.base64, currentImageData.mimeType);
-        currentAnalysis = analysis;
-
-        // Display analysis result
-        displayAnalysis(analysis);
-        console.log('Image analysis:', analysis);
+        const analysis = await gemini.analyzeImage(imgData.base64, imgData.mimeType);
+        analysisResults[index] = analysis;
+        updateAnalysisDisplay();
+        console.log(`Image ${index + 1} analysis:`, analysis);
     } catch (error) {
-        console.error('Image analysis failed:', error);
-        if (analysisResult) {
-            analysisResult.className = 'analysis-result error';
-            analysisContent.innerHTML = `
-                <div class="analysis-error">
-                    <span>⚠️ Analysis failed: ${error.message}</span>
-                    <button class="retry-analysis-btn" onclick="analyzeUploadedImage()">🔄 Retry</button>
-                </div>
-            `;
+        console.error(`Image ${index + 1} analysis failed:`, error);
+        analysisResults[index] = null;
+        updateAnalysisDisplay();
+    }
+}
+
+async function analyzeAllImages() {
+    for (let i = 0; i < imageDataList.length; i++) {
+        if (!analysisResults[i]) {
+            await analyzeImage(i);
         }
     }
 }
 
-function displayAnalysis(analysis) {
+function updateAnalysisDisplay() {
     if (!analysisResult || !analysisContent) return;
 
-    const icon = CATEGORY_ICONS[analysis.category] || '🔍';
-    const layerLabel = LAYER_LABELS[analysis.layer] || analysis.layer;
-    const colorsHTML = analysis.colors && analysis.colors.length > 0
-        ? `<div class="analysis-colors">${analysis.colors.map(c => `<span class="color-tag">${c}</span>`).join('')}</div>`
-        : '';
-    const materialsHTML = analysis.materials && analysis.materials.length > 0
-        ? `<div class="analysis-materials">${analysis.materials.map(m => `<span class="material-tag">${m}</span>`).join('')}</div>`
-        : '';
+    const validAnalyses = analysisResults.filter(a => a != null);
 
+    if (validAnalyses.length === 0) {
+        analysisResult.style.display = 'none';
+        return;
+    }
+
+    analysisResult.style.display = 'block';
     analysisResult.className = 'analysis-result success';
-    analysisContent.innerHTML = `
-        <div class="analysis-header">
-            <span class="analysis-icon">${icon}</span>
-            <div class="analysis-info">
-                <span class="analysis-category">${analysis.category.charAt(0).toUpperCase() + analysis.category.slice(1)} detected</span>
-                <span class="analysis-layer">→ ${layerLabel}</span>
+
+    const htmlParts = validAnalyses.map((analysis, i) => {
+        const icon = CATEGORY_ICONS[analysis.category] || '🔍';
+        const colorsHTML = analysis.colors && analysis.colors.length > 0
+            ? `<div class="analysis-colors">${analysis.colors.map(c => `<span class="color-tag">${c}</span>`).join('')}</div>`
+            : '';
+        return `
+            <div class="analysis-item">
+                <div class="analysis-header">
+                    <span class="analysis-icon">${icon}</span>
+                    <div class="analysis-info">
+                        <span class="analysis-category">${analysis.category.charAt(0).toUpperCase() + analysis.category.slice(1)}</span>
+                    </div>
+                </div>
+                <p class="analysis-description">${analysis.description}</p>
+                ${colorsHTML}
             </div>
-        </div>
-        <p class="analysis-description">${analysis.description}</p>
-        ${colorsHTML}
-        ${materialsHTML}
-    `;
+        `;
+    });
+
+    analysisContent.innerHTML = htmlParts.join('');
 }
 
 // ========================================
@@ -277,18 +308,28 @@ async function generatePrompts() {
     outputContainer.innerHTML = '';
     outputSection.classList.add('visible');
 
-    // If reference image is uploaded but not yet analyzed, analyze first
-    if (useReference && currentImageData && !currentAnalysis) {
-        generateBtn.innerHTML = '<span class="btn-icon">🔍</span> Analyzing reference image...';
-        try {
-            const gemini = new GeminiAPI(GEMINI_API_KEY);
-            currentAnalysis = await gemini.analyzeImage(currentImageData.base64, currentImageData.mimeType);
-            displayAnalysis(currentAnalysis);
-        } catch (error) {
-            console.error('Analysis failed during generation:', error);
-            // Continue without analysis
+    // If reference images exist but not all analyzed, analyze them first
+    let combinedAnalysis = null;
+    if (useReference && imageDataList.length > 0) {
+        const unanalyzed = imageDataList.some((_, i) => !analysisResults[i]);
+        if (unanalyzed) {
+            generateBtn.innerHTML = '<span class="btn-icon">🔍</span> Analyzing reference images...';
+            await analyzeAllImages();
+            generateBtn.innerHTML = '<span class="btn-icon">⏳</span> Generating with AI...';
         }
-        generateBtn.innerHTML = '<span class="btn-icon">⏳</span> Generating with AI...';
+
+        // Combine all valid analyses into one merged analysis
+        const validAnalyses = analysisResults.filter(a => a != null);
+        if (validAnalyses.length > 0) {
+            combinedAnalysis = {
+                category: validAnalyses[0].category,
+                layer: validAnalyses[0].layer,
+                description: validAnalyses.map((a, i) => `[Image ${i + 1}] ${a.description}`).join(' | '),
+                colors: [...new Set(validAnalyses.flatMap(a => a.colors || []))],
+                materials: [...new Set(validAnalyses.flatMap(a => a.materials || []))],
+                keywords: validAnalyses.map(a => a.keywords).filter(Boolean).join(', ')
+            };
+        }
     }
 
     // Show loading cards
@@ -300,15 +341,15 @@ async function generatePrompts() {
     // Scroll to output
     outputSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-    // Initialize Gemini API with hardcoded key
+    // Initialize Gemini API
     const gemini = new GeminiAPI(GEMINI_API_KEY);
 
-    // Generate prompts for each style (pass analysis if available)
+    // Generate prompts for each style (pass combined analysis if available)
     for (let i = 0; i < selectedStyles.length; i++) {
         const style = selectedStyles[i];
 
         try {
-            const prompt = await gemini.generatePrompt(idea, [style], useReference, currentAnalysis);
+            const prompt = await gemini.generatePrompt(idea, [style], useReference, combinedAnalysis);
             const generatedText = prompt[style];
 
             // Replace loading card with result

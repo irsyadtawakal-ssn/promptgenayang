@@ -56,7 +56,8 @@
                     </label>
 
                     <div class="image-upload-area" id="imageUploadArea">
-                        <input type="file" id="referenceImage" accept="image/*" hidden>
+                        <input type="file" id="referenceImage" accept="image/*" multiple hidden>
+                        <div class="image-grid" id="imageGrid"></div>
                         <div class="upload-box" id="uploadBox">
                             <svg class="upload-icon" width="24" height="24" viewBox="0 0 24 24" fill="none"
                                 stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -64,19 +65,10 @@
                                 <polyline points="17 8 12 3 7 8"></polyline>
                                 <line x1="12" y1="3" x2="12" y2="15"></line>
                             </svg>
-                            <p>Drop image or click to upload</p>
-                            <span class="upload-hint">JPG, PNG, WebP</span>
+                            <p>Drop images or click to upload</p>
+                            <span class="upload-hint">Up to 5 images · JPG, PNG, WebP</span>
                         </div>
-                        <div class="image-preview" id="imagePreview">
-                            <img id="previewImg" src="" alt="Preview">
-                            <button class="remove-image-btn" id="removeImageBtn">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                    stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                                    <line x1="18" y1="6" x2="6" y2="18"></line>
-                                    <line x1="6" y1="6" x2="18" y2="18"></line>
-                                </svg>
-                            </button>
-                        </div>
+                        <span class="image-counter" id="imageCounter"></span>
                     </div>
 
                     <!-- Analysis Result -->
