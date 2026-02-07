@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PromptGen AI - Idea to Prompt</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="app">
+        <!-- Ambient glow -->
+        <div class="ambient-glow"></div>
+
+        <div class="container">
+            <!-- Header -->
+            <header class="header">
+                <div class="logo">
+                    <svg class="logo-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                    <h1>PromptGen</h1>
+                </div>
+                <p class="tagline">Transform ideas into image prompts</p>
+            </header>
+
+            <!-- Input Card -->
+            <div class="input-card">
+                <!-- API Key (optional, hidden by default if hardcoded) -->
+                <div class="section">
+                    <label class="section-label">Describe your idea</label>
+                    <textarea id="ideaInput"
+                        placeholder="A model wearing a red silk dress in a garden at golden hour..."
+                        rows="4"></textarea>
+                </div>
+
+                <!-- Reference Image -->
+                <div class="section reference-section">
+                    <label class="toggle-option">
+                        <input type="checkbox" id="hasReference">
+                        <span class="toggle-track">
+                            <span class="toggle-thumb"></span>
+                        </span>
+                        <span class="toggle-label">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                <polyline points="21 15 16 10 5 21"></polyline>
+                            </svg>
+                            Reference image
+                        </span>
+                    </label>
+
+                    <div class="image-upload-area" id="imageUploadArea">
+                        <input type="file" id="referenceImage" accept="image/*" hidden>
+                        <div class="upload-box" id="uploadBox">
+                            <svg class="upload-icon" width="24" height="24" viewBox="0 0 24 24" fill="none"
+                                stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="17 8 12 3 7 8"></polyline>
+                                <line x1="12" y1="3" x2="12" y2="15"></line>
+                            </svg>
+                            <p>Drop image or click to upload</p>
+                            <span class="upload-hint">JPG, PNG, WebP</span>
+                        </div>
+                        <div class="image-preview" id="imagePreview">
+                            <img id="previewImg" src="" alt="Preview">
+                            <button class="remove-image-btn" id="removeImageBtn">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Analysis Result -->
+                    <div class="analysis-result" id="analysisResult" style="display: none;">
+                        <div id="analysisContent"></div>
+                    </div>
+                </div>
+
+                <!-- Style Selector -->
+                <div class="section">
+                    <label class="section-label">Style</label>
+                    <div class="style-grid">
+                        <label class="style-chip selected" data-style="maximum">
+                            <input type="checkbox" checked>Maximum
+                        </label>
+                        <label class="style-chip" data-style="cinematic">
+                            <input type="checkbox">Cinematic
+                        </label>
+                        <label class="style-chip" data-style="editorial">
+                            <input type="checkbox">Editorial
+                        </label>
+                        <label class="style-chip" data-style="anime">
+                            <input type="checkbox">Anime
+                        </label>
+                        <label class="style-chip" data-style="gameArt">
+                            <input type="checkbox">Game Art
+                        </label>
+                        <label class="style-chip" data-style="fantasy">
+                            <input type="checkbox">Fantasy
+                        </label>
+                        <label class="style-chip" data-style="moody">
+                            <input type="checkbox">Moody
+                        </label>
+                        <label class="style-chip" data-style="vintage">
+                            <input type="checkbox">Vintage
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Generate -->
+                <button id="generateBtn" class="generate-btn">
+                    <svg class="btn-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                    Generate Prompts
+                </button>
+            </div>
+
+            <!-- Output -->
+            <section class="output-section" id="outputSection">
+                <div class="output-header">
+                    <h2>Results</h2>
+                    <button id="copyAllBtn" class="copy-all-btn">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                        Copy All
+                    </button>
+                </div>
+                <div id="outputContainer" class="output-container"></div>
+            </section>
+
+            <!-- Footer -->
+            <footer class="footer">
+                <p>Built for Imagen / Gemini Image Generation</p>
+            </footer>
+        </div>
+    </div>
+
+    <script src="gemini-api.js"></script>
+    <script src="app.js"></script>
+</body>
+
+</html>
