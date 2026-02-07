@@ -3,8 +3,11 @@
 // With Vision Analysis & Retry Logic
 // ========================================
 
-const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent';
-const GEMINI_VISION_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
+// API calls are proxied through Vercel serverless functions
+// API key is stored securely in Vercel env vars
+const API_BASE = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    ? 'http://localhost:3001'  // Local dev (direct Gemini calls via fallback)
+    : '';                      // Production (use /api/* proxy)
 
 // System prompt for image analysis
 const IMAGE_ANALYSIS_SYSTEM = `You are an expert visual analyzer for AI image generation prompts.
@@ -158,9 +161,10 @@ RESPOND WITH ONLY THE ENHANCED PROMPT. NO EXPLANATIONS.`;
 
 class GeminiAPI {
     constructor(apiKey) {
-        this.apiKey = apiKey;
+        this.apiKey = apiKey; // Only used for local dev fallback
         this.maxRetries = 3;
         this.retryDelay = 2000; // 2 seconds
+        this.useProxy = !window.location.hostname.match(/^(localhost|127\.0\.0\.1)$/);
     }
 
     // ========================================
@@ -169,44 +173,48 @@ class GeminiAPI {
 
     async analyzeImage(base64Data, mimeType) {
         const userPrompt = 'Analyze this image for use in AI image generation prompts. Return structured JSON only.';
+        let text;
 
-        const response = await fetch(`${GEMINI_VISION_URL}?key=${this.apiKey}`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                contents: [
-                    {
+        if (this.useProxy) {
+            // Production: use serverless proxy
+            const response = await fetch('/api/analyze', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    systemPrompt: IMAGE_ANALYSIS_SYSTEM,
+                    userPrompt,
+                    imageData: base64Data,
+                    mimeType
+                })
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || 'Vision API request failed');
+            text = data.text;
+        } else {
+            // Local dev: direct Gemini call
+            const VISION_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
+            const response = await fetch(`${VISION_URL}?key=${this.apiKey}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{
                         role: 'user',
                         parts: [
                             { text: IMAGE_ANALYSIS_SYSTEM },
-                            {
-                                inlineData: {
-                                    mimeType: mimeType,
-                                    data: base64Data
-                                }
-                            },
+                            { inlineData: { mimeType, data: base64Data } },
                             { text: userPrompt }
                         ]
-                    }
-                ],
-                generationConfig: {
-                    temperature: 0.3,
-                    topK: 20,
-                    topP: 0.8,
-                    maxOutputTokens: 512,
-                }
-            })
-        });
-
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error?.message || 'Vision API request failed');
+                    }],
+                    generationConfig: { temperature: 0.3, topK: 20, topP: 0.8, maxOutputTokens: 512 }
+                })
+            });
+            if (!response.ok) {
+                const err = await response.json();
+                throw new Error(err.error?.message || 'Vision API request failed');
+            }
+            const data = await response.json();
+            text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
         }
-
-        const data = await response.json();
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
 
         // Parse JSON from response (handle potential markdown fences)
         let cleaned = text.trim();
@@ -218,7 +226,6 @@ class GeminiAPI {
             return JSON.parse(cleaned);
         } catch (e) {
             console.error('Failed to parse analysis JSON:', cleaned);
-            // Fallback: return a basic analysis
             return {
                 category: 'other',
                 layer: 'wardrobe',
@@ -312,37 +319,43 @@ class GeminiAPI {
     }
 
     async callAPI(userPrompt) {
-        const response = await fetch(`${GEMINI_API_URL}?key=${this.apiKey}`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                contents: [
-                    {
+        if (this.useProxy) {
+            // Production: use serverless proxy
+            const response = await fetch('/api/generate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    systemPrompt: MASTERPROMPT_SYSTEM,
+                    userPrompt
+                })
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || 'API request failed');
+            return data.text;
+        } else {
+            // Local dev: direct Gemini call
+            const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent';
+            const response = await fetch(`${GEMINI_URL}?key=${this.apiKey}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{
                         role: 'user',
                         parts: [
                             { text: MASTERPROMPT_SYSTEM },
                             { text: userPrompt }
                         ]
-                    }
-                ],
-                generationConfig: {
-                    temperature: 0.7,
-                    topK: 40,
-                    topP: 0.95,
-                    maxOutputTokens: 1024,
-                }
-            })
-        });
-
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error?.message || 'API request failed');
+                    }],
+                    generationConfig: { temperature: 0.7, topK: 40, topP: 0.95, maxOutputTokens: 1024 }
+                })
+            });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error?.message || 'API request failed');
+            }
+            const data = await response.json();
+            return data.candidates?.[0]?.content?.parts?.[0]?.text || 'No response generated';
         }
-
-        const data = await response.json();
-        return data.candidates?.[0]?.content?.parts?.[0]?.text || 'No response generated';
     }
 }
 
