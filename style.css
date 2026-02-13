@@ -88,6 +88,86 @@ body {
 }
 
 /* ========================================
+   Mode Tabs
+   ======================================== */
+
+.mode-tabs {
+    display: flex;
+    gap: 0.25rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    padding: 0.25rem;
+    margin-bottom: 1.25rem;
+    max-width: 280px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.mode-tab {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    padding: 0.5rem 1rem;
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-pill);
+    font-family: inherit;
+    font-size: 0.825rem;
+    font-weight: 500;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 200ms;
+}
+
+.mode-tab:hover {
+    color: var(--text-secondary);
+    background: var(--bg-elevated);
+}
+
+.mode-tab.active {
+    background: var(--accent);
+    color: #09090b;
+    font-weight: 600;
+}
+
+.mode-tab svg {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+}
+
+/* ========================================
+   Refined Card Styles
+   ======================================== */
+
+.prompt-card.refined {
+    border-color: var(--accent-border);
+    border-left: 3px solid var(--accent);
+}
+
+.prompt-style-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.refine-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1rem 0.5rem;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    background: var(--accent-dim);
+    color: var(--accent);
+    border-radius: var(--radius-pill);
+    text-transform: uppercase;
+}
+
+/* ========================================
    Header
    ======================================== */
 
@@ -847,4 +927,299 @@ textarea:focus {
     .generate-btn {
         padding: 0.75rem 1.25rem;
     }
+
+    .output-actions {
+        flex-wrap: wrap;
+    }
+
+    .section-label-row {
+        flex-direction: column;
+        align-items: flex-start !important;
+        gap: 0.375rem;
+    }
+}
+
+/* ========================================
+   Section Label Row (label + counter/actions)
+   ======================================== */
+
+.section-label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+}
+
+.section-label-row .section-label {
+    margin-bottom: 0;
+}
+
+.char-counter {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ========================================
+   Style Quick Actions
+   ======================================== */
+
+.style-actions {
+    display: flex;
+    gap: 0.25rem;
+}
+
+.style-action-btn {
+    padding: 0.15rem 0.5rem;
+    font-size: 0.65rem;
+    font-weight: 600;
+    font-family: inherit;
+    color: var(--text-muted);
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+    transition: all 150ms;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.style-action-btn:hover {
+    border-color: var(--accent-border);
+    color: var(--accent);
+    background: var(--accent-dim);
+}
+
+/* ========================================
+   Output Actions Row
+   ======================================== */
+
+.output-actions {
+    display: flex;
+    gap: 0.375rem;
+    align-items: center;
+}
+
+/* ========================================
+   Regenerate Button
+   ======================================== */
+
+.regen-btn {
+    padding: 0.2rem 0.5rem;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: all 150ms;
+    line-height: 1;
+}
+
+.regen-btn:hover {
+    border-color: var(--accent-border);
+    background: var(--accent-dim);
+    transform: rotate(90deg);
+}
+
+.regen-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* ========================================
+   Skeleton Loading
+   ======================================== */
+
+.skeleton-loader {
+    width: 60px;
+    height: 14px;
+    border-radius: 4px;
+    background: linear-gradient(90deg,
+            var(--bg-elevated) 25%,
+            var(--bg-hover) 50%,
+            var(--bg-elevated) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s ease-in-out infinite;
+}
+
+.skeleton-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
+}
+
+.skeleton-line {
+    height: 14px;
+    border-radius: 4px;
+    background: linear-gradient(90deg,
+            var(--bg-elevated) 25%,
+            var(--bg-hover) 50%,
+            var(--bg-elevated) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+    0% {
+        background-position: 200% 0;
+    }
+
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+/* ========================================
+   Toast Notifications
+   ======================================== */
+
+.toast-container {
+    position: fixed;
+    bottom: 1.5rem;
+    right: 1.5rem;
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 0.5rem;
+    z-index: 9999;
+    pointer-events: none;
+}
+
+.toast {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border-hover);
+    border-radius: var(--radius-sm);
+    font-size: 0.8rem;
+    color: var(--text);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    pointer-events: auto;
+    transform: translateX(120%);
+    opacity: 0;
+    transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 300ms ease;
+    max-width: 320px;
+    backdrop-filter: blur(12px);
+}
+
+.toast-visible {
+    transform: translateX(0);
+    opacity: 1;
+}
+
+.toast-exit {
+    transform: translateX(120%);
+    opacity: 0;
+}
+
+.toast-success {
+    border-color: rgba(52, 211, 153, 0.3);
+}
+
+.toast-error {
+    border-color: rgba(248, 113, 113, 0.3);
+}
+
+.toast-warning {
+    border-color: rgba(251, 191, 36, 0.3);
+}
+
+.toast-info {
+    border-color: var(--accent-border);
+}
+
+.toast-icon {
+    font-size: 0.9rem;
+    flex-shrink: 0;
+}
+
+.toast-message {
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+/* ========================================
+   Prompt History
+   ======================================== */
+
+.history-section {
+    margin-top: 2.5rem;
+    animation: fadeUp 300ms ease;
+}
+
+.history-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem;
+    transition: border-color 200ms;
+}
+
+.history-card:hover {
+    border-color: var(--border-hover);
+}
+
+.history-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+}
+
+.history-mode {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--accent);
+}
+
+.history-time {
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.history-idea {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    font-style: italic;
+    margin-bottom: 0.625rem;
+    line-height: 1.5;
+}
+
+.history-prompts {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.history-prompt {
+    background: var(--bg);
+    border-radius: var(--radius-sm);
+    padding: 0.625rem;
+    position: relative;
+}
+
+.history-prompt-style {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text);
+    display: block;
+    margin-bottom: 0.25rem;
+}
+
+.history-prompt-text {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+    margin-bottom: 0.375rem;
+}
+
+.history-prompt .copy-btn {
+    font-size: 0.65rem;
+    padding: 0.2rem 0.4rem;
 }

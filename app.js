@@ -1,10 +1,10 @@
 // ========================================
-// PromptGen AI - App Logic v4.0
-// With Image Analysis + Gemini AI
+// PromptGen AI - App Logic v5.0
+// Toast, History, Export, Regenerate, Counter
 // ========================================
 
-// Hardcoded API Key (Testing Only)
-const GEMINI_API_KEY = 'AIzaSyC5rpUTWBRrAG_KIFbjovPGg9cezMoUt0g';
+// API key is stored securely server-side in .env.local
+// All calls go through /api/* proxy routes
 
 // Style labels for display
 const STYLE_LABELS = {
@@ -45,12 +45,17 @@ const LAYER_LABELS = {
 
 // DOM Elements
 const ideaInput = document.getElementById('ideaInput');
+const inputLabel = document.getElementById('inputLabel');
 const hasReference = document.getElementById('hasReference');
 const generateBtn = document.getElementById('generateBtn');
+const btnText = document.getElementById('btnText');
 const outputSection = document.getElementById('outputSection');
 const outputContainer = document.getElementById('outputContainer');
 const copyAllBtn = document.getElementById('copyAllBtn');
+const exportBtn = document.getElementById('exportBtn');
 const styleChips = document.querySelectorAll('.style-chip');
+const modeTabs = document.querySelectorAll('.mode-tab');
+const charCounter = document.getElementById('charCounter');
 
 // Image upload elements
 const imageUploadArea = document.getElementById('imageUploadArea');
@@ -63,10 +68,144 @@ const imageCounter = document.getElementById('imageCounter');
 const analysisResult = document.getElementById('analysisResult');
 const analysisContent = document.getElementById('analysisContent');
 
+// History elements
+const historySection = document.getElementById('historySection');
+const historyContainer = document.getElementById('historyContainer');
+const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+
+// Style action elements
+const selectAllStyles = document.getElementById('selectAllStyles');
+const clearAllStyles = document.getElementById('clearAllStyles');
+
 // State
 const MAX_IMAGES = 5;
 let imageDataList = []; // [{ base64, mimeType, previewUrl }]
 let analysisResults = []; // [{ analysis object }]
+let currentMode = 'generate'; // 'generate' | 'refine'
+let lastGeneratedPrompts = []; // Store last results for regeneration context
+
+// ========================================
+// Toast Notification System
+// ========================================
+
+function showToast(message, type = 'info', duration = 3000) {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+
+    const icons = {
+        success: '✅',
+        error: '❌',
+        warning: '⚠️',
+        info: 'ℹ️'
+    };
+
+    toast.innerHTML = `
+        <span class="toast-icon">${icons[type] || icons.info}</span>
+        <span class="toast-message">${message}</span>
+    `;
+
+    container.appendChild(toast);
+
+    // Trigger entrance animation
+    requestAnimationFrame(() => toast.classList.add('toast-visible'));
+
+    // Auto remove
+    setTimeout(() => {
+        toast.classList.remove('toast-visible');
+        toast.classList.add('toast-exit');
+        setTimeout(() => toast.remove(), 300);
+    }, duration);
+}
+
+// ========================================
+// Character Counter
+// ========================================
+
+ideaInput.addEventListener('input', () => {
+    const len = ideaInput.value.length;
+    const words = ideaInput.value.trim() ? ideaInput.value.trim().split(/\s+/).length : 0;
+    charCounter.textContent = `${len} chars · ${words} words`;
+});
+
+// ========================================
+// Mode Switching
+// ========================================
+
+modeTabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+        const mode = tab.dataset.mode;
+        if (mode === currentMode) return;
+
+        currentMode = mode;
+
+        // Update active tab
+        modeTabs.forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+
+        // Update UI based on mode
+        updateModeUI();
+    });
+});
+
+function updateModeUI() {
+    const referenceSection = document.querySelector('.reference-section');
+
+    if (currentMode === 'refine') {
+        inputLabel.textContent = 'Paste your prompt to refine';
+        ideaInput.placeholder = 'A girl standing in a flower field at sunset, wearing a white dress...';
+        btnText.textContent = 'Refine Prompt';
+
+        // Hide reference image section in refine mode
+        if (referenceSection) referenceSection.style.display = 'none';
+    } else {
+        inputLabel.textContent = 'Describe your idea';
+        ideaInput.placeholder = 'A model wearing a red silk dress in a garden at golden hour...';
+        btnText.textContent = 'Generate Prompts';
+
+        // Show reference image section in generate mode
+        if (referenceSection) referenceSection.style.display = '';
+    }
+}
+
+// ========================================
+// Style Selection
+// ========================================
+
+styleChips.forEach(chip => {
+    chip.addEventListener('click', (e) => {
+        e.preventDefault();
+        chip.classList.toggle('selected');
+        chip.querySelector('input').checked = chip.classList.contains('selected');
+    });
+});
+
+// Select All / Clear
+selectAllStyles.addEventListener('click', () => {
+    styleChips.forEach(chip => {
+        chip.classList.add('selected');
+        chip.querySelector('input').checked = true;
+    });
+    showToast('All styles selected', 'info', 1500);
+});
+
+clearAllStyles.addEventListener('click', () => {
+    styleChips.forEach(chip => {
+        chip.classList.remove('selected');
+        chip.querySelector('input').checked = false;
+    });
+    showToast('All styles cleared', 'info', 1500);
+});
+
+function getSelectedStyles() {
+    const selected = [];
+    styleChips.forEach(chip => {
+        if (chip.classList.contains('selected')) {
+            selected.push(chip.dataset.style);
+        }
+    });
+    return selected;
+}
 
 // ========================================
 // Image Upload Handling
@@ -114,6 +253,13 @@ if (referenceImage) {
 function handleMultipleImages(files) {
     const slotsAvailable = MAX_IMAGES - imageDataList.length;
     const filesToAdd = files.slice(0, slotsAvailable);
+
+    if (files.length > slotsAvailable && slotsAvailable > 0) {
+        showToast(`Only ${slotsAvailable} slot(s) remaining`, 'warning');
+    } else if (slotsAvailable === 0) {
+        showToast(`Max ${MAX_IMAGES} images reached`, 'warning');
+        return;
+    }
 
     filesToAdd.forEach(file => {
         const reader = new FileReader();
@@ -202,15 +348,16 @@ async function analyzeImage(index) {
     }
 
     try {
-        const gemini = new GeminiAPI(GEMINI_API_KEY);
+        const gemini = new GeminiAPI();
         const analysis = await gemini.analyzeImage(imgData.base64, imgData.mimeType);
         analysisResults[index] = analysis;
         updateAnalysisDisplay();
-        console.log(`Image ${index + 1} analysis:`, analysis);
+        showToast(`Image ${index + 1} analyzed`, 'success', 2000);
     } catch (error) {
         console.error(`Image ${index + 1} analysis failed:`, error);
         analysisResults[index] = null;
         updateAnalysisDisplay();
+        showToast(`Image ${index + 1} analysis failed`, 'error');
     }
 }
 
@@ -258,28 +405,6 @@ function updateAnalysisDisplay() {
 }
 
 // ========================================
-// Style Selection
-// ========================================
-
-styleChips.forEach(chip => {
-    chip.addEventListener('click', (e) => {
-        e.preventDefault();
-        chip.classList.toggle('selected');
-        chip.querySelector('input').checked = chip.classList.contains('selected');
-    });
-});
-
-function getSelectedStyles() {
-    const selected = [];
-    styleChips.forEach(chip => {
-        if (chip.classList.contains('selected')) {
-            selected.push(chip.dataset.style);
-        }
-    });
-    return selected;
-}
-
-// ========================================
 // Prompt Generation (AI-Powered)
 // ========================================
 
@@ -287,7 +412,7 @@ async function generatePrompts() {
     const idea = ideaInput.value.trim();
 
     if (!idea) {
-        alert('Please enter your idea first!');
+        showToast('Please enter your idea first!', 'warning');
         ideaInput.focus();
         return;
     }
@@ -295,7 +420,7 @@ async function generatePrompts() {
     const selectedStyles = getSelectedStyles();
 
     if (selectedStyles.length === 0) {
-        alert('Please select at least one style!');
+        showToast('Please select at least one style!', 'warning');
         return;
     }
 
@@ -303,7 +428,7 @@ async function generatePrompts() {
 
     // Show loading state
     generateBtn.disabled = true;
-    generateBtn.innerHTML = '<span class="btn-icon">⏳</span> Generating with AI...';
+    btnText.textContent = 'Generating with AI...';
 
     // Clear previous output
     outputContainer.innerHTML = '';
@@ -314,9 +439,9 @@ async function generatePrompts() {
     if (useReference && imageDataList.length > 0) {
         const unanalyzed = imageDataList.some((_, i) => !analysisResults[i]);
         if (unanalyzed) {
-            generateBtn.innerHTML = '<span class="btn-icon">🔍</span> Analyzing reference images...';
+            btnText.textContent = 'Analyzing reference images...';
             await analyzeAllImages();
-            generateBtn.innerHTML = '<span class="btn-icon">⏳</span> Generating with AI...';
+            btnText.textContent = 'Generating with AI...';
         }
 
         // Combine all valid analyses into one merged analysis
@@ -343,60 +468,191 @@ async function generatePrompts() {
     outputSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
     // Initialize Gemini API
-    const gemini = new GeminiAPI(GEMINI_API_KEY);
+    const gemini = new GeminiAPI();
 
     // Generate prompts for each style (pass combined analysis if available)
+    const generatedResults = [];
     for (let i = 0; i < selectedStyles.length; i++) {
         const style = selectedStyles[i];
 
         try {
             const prompt = await gemini.generatePrompt(idea, [style], useReference, combinedAnalysis);
             const generatedText = prompt[style];
+            generatedResults.push({ style, label: STYLE_LABELS[style], text: generatedText, idea, isRefine: false });
 
             // Replace loading card with result
             const cards = outputContainer.querySelectorAll('.prompt-card');
-            cards[i].outerHTML = createPromptCardHTML(STYLE_LABELS[style], generatedText);
+            cards[i].outerHTML = createPromptCardHTML(STYLE_LABELS[style], generatedText, false, style, idea);
         } catch (error) {
+            const errorText = `Error: ${error.message}`;
+            generatedResults.push({ style, label: STYLE_LABELS[style], text: errorText, idea, isRefine: false });
+
             const cards = outputContainer.querySelectorAll('.prompt-card');
-            cards[i].outerHTML = createPromptCardHTML(STYLE_LABELS[style], `Error: ${error.message}`);
+            cards[i].outerHTML = createPromptCardHTML(STYLE_LABELS[style], errorText, false, style, idea);
         }
     }
 
+    // Save to history
+    saveToHistory(generatedResults);
+
     // Reset button
     generateBtn.disabled = false;
-    generateBtn.innerHTML = '<span class="btn-icon">✨</span> Generate Prompts';
+    btnText.textContent = 'Generate Prompts';
+    showToast(`${selectedStyles.length} prompt(s) generated!`, 'success');
+}
+
+// ========================================
+// Prompt Refinement (AI-Powered)
+// ========================================
+
+async function refinePrompts() {
+    const rawPrompt = ideaInput.value.trim();
+
+    if (!rawPrompt) {
+        showToast('Please paste your prompt to refine!', 'warning');
+        ideaInput.focus();
+        return;
+    }
+
+    const selectedStyles = getSelectedStyles();
+
+    if (selectedStyles.length === 0) {
+        showToast('Please select at least one target style!', 'warning');
+        return;
+    }
+
+    // Show loading state
+    generateBtn.disabled = true;
+    btnText.textContent = 'Refining with AI...';
+
+    // Clear previous output
+    outputContainer.innerHTML = '';
+    outputSection.classList.add('visible');
+
+    // Show loading cards
+    selectedStyles.forEach(style => {
+        const loadingCard = createLoadingCard(STYLE_LABELS[style], true);
+        outputContainer.appendChild(loadingCard);
+    });
+
+    // Scroll to output
+    outputSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    // Initialize Gemini API
+    const gemini = new GeminiAPI();
+
+    // Refine prompt for each style
+    const refinedResults = [];
+    for (let i = 0; i < selectedStyles.length; i++) {
+        const style = selectedStyles[i];
+
+        try {
+            const result = await gemini.refinePrompt(rawPrompt, [style]);
+            const refinedText = result[style];
+            refinedResults.push({ style, label: STYLE_LABELS[style], text: refinedText, idea: rawPrompt, isRefine: true });
+
+            // Replace loading card with result
+            const cards = outputContainer.querySelectorAll('.prompt-card');
+            cards[i].outerHTML = createPromptCardHTML(STYLE_LABELS[style], refinedText, true, style, rawPrompt);
+        } catch (error) {
+            const errorText = `Error: ${error.message}`;
+            refinedResults.push({ style, label: STYLE_LABELS[style], text: errorText, idea: rawPrompt, isRefine: true });
+
+            const cards = outputContainer.querySelectorAll('.prompt-card');
+            cards[i].outerHTML = createPromptCardHTML(STYLE_LABELS[style], errorText, true, style, rawPrompt);
+        }
+    }
+
+    // Save to history
+    saveToHistory(refinedResults);
+
+    // Reset button
+    generateBtn.disabled = false;
+    btnText.textContent = 'Refine Prompt';
+    showToast(`${selectedStyles.length} prompt(s) refined!`, 'success');
+}
+
+// ========================================
+// Regenerate Single Prompt
+// ========================================
+
+async function regeneratePrompt(button, styleKey, originalIdea, isRefine) {
+    const card = button.closest('.prompt-card');
+    const promptText = card.querySelector('.prompt-text');
+    const regenBtn = button;
+
+    // Show loading state
+    regenBtn.disabled = true;
+    regenBtn.textContent = '⏳';
+    promptText.style.opacity = '0.4';
+    promptText.textContent = isRefine ? 'Refining...' : 'Regenerating...';
+
+    try {
+        const gemini = new GeminiAPI();
+        let newText;
+
+        if (isRefine) {
+            const result = await gemini.refinePrompt(originalIdea, [styleKey]);
+            newText = result[styleKey];
+        } else {
+            const useReference = hasReference.checked;
+            const result = await gemini.generatePrompt(originalIdea, [styleKey], useReference, null);
+            newText = result[styleKey];
+        }
+
+        // Update card content
+        card.outerHTML = createPromptCardHTML(STYLE_LABELS[styleKey], newText, isRefine, styleKey, originalIdea);
+        showToast('Prompt regenerated!', 'success', 2000);
+    } catch (error) {
+        promptText.textContent = `Error: ${error.message}`;
+        promptText.style.opacity = '1';
+        regenBtn.disabled = false;
+        regenBtn.textContent = '🔄';
+        showToast('Regeneration failed', 'error');
+    }
 }
 
 // ========================================
 // UI Components
 // ========================================
 
-function createLoadingCard(styleLabel) {
+function createLoadingCard(styleLabel, isRefine = false) {
     const card = document.createElement('div');
     card.className = 'prompt-card loading';
 
     card.innerHTML = `
         <div class="prompt-card-header">
-            <span class="prompt-style-tag">${styleLabel}</span>
+            <span class="prompt-style-tag">${isRefine ? '✏️ ' : ''}${styleLabel}</span>
             <div class="prompt-meta">
-                <span class="loading-spinner">⏳</span>
+                <div class="skeleton-loader"></div>
             </div>
         </div>
-        <p class="prompt-text loading-text">Generating with Gemini AI...</p>
+        <div class="skeleton-text">
+            <div class="skeleton-line" style="width: 100%"></div>
+            <div class="skeleton-line" style="width: 95%"></div>
+            <div class="skeleton-line" style="width: 88%"></div>
+            <div class="skeleton-line" style="width: 70%"></div>
+        </div>
     `;
 
     return card;
 }
 
-function createPromptCardHTML(styleLabel, promptText) {
+function createPromptCardHTML(styleLabel, promptText, isRefine = false, styleKey = '', originalIdea = '') {
     const wordCount = promptText.split(/\s+/).length;
+    const badge = isRefine ? '<span class="refine-badge">REFINED</span>' : '';
+    const escapedIdea = originalIdea.replace(/'/g, "\\'").replace(/"/g, '&quot;');
 
     return `
-        <div class="prompt-card">
+        <div class="prompt-card${isRefine ? ' refined' : ''}" data-style="${styleKey}" data-idea="${escapedIdea}">
             <div class="prompt-card-header">
-                <span class="prompt-style-tag">${styleLabel}</span>
+                <div class="prompt-style-wrapper">
+                    <span class="prompt-style-tag">${styleLabel}</span>
+                    ${badge}
+                </div>
                 <div class="prompt-meta">
                     <span class="word-count">${wordCount} words</span>
+                    <button class="regen-btn" onclick="regeneratePrompt(this, '${styleKey}', '${escapedIdea}', ${isRefine})" title="Regenerate">🔄</button>
                     <button class="copy-btn" onclick="copyPrompt(this)">📋 Copy</button>
                 </div>
             </div>
@@ -416,6 +672,7 @@ function copyPrompt(button) {
     navigator.clipboard.writeText(text).then(() => {
         button.textContent = '✅ Copied!';
         button.classList.add('copied');
+        showToast('Prompt copied to clipboard', 'success', 1500);
 
         setTimeout(() => {
             button.textContent = '📋 Copy';
@@ -426,33 +683,162 @@ function copyPrompt(button) {
 
 function copyAllPrompts() {
     const prompts = [];
-    document.querySelectorAll('.prompt-card').forEach(card => {
+    document.querySelectorAll('#outputContainer .prompt-card').forEach(card => {
         const style = card.querySelector('.prompt-style-tag').textContent;
         const text = card.querySelector('.prompt-text').textContent;
         prompts.push(`${style}\n${text}`);
     });
 
+    if (prompts.length === 0) {
+        showToast('No prompts to copy', 'warning');
+        return;
+    }
+
     const allText = prompts.join('\n\n---\n\n');
 
     navigator.clipboard.writeText(allText).then(() => {
-        copyAllBtn.textContent = '✅ Copied All!';
-
-        setTimeout(() => {
-            copyAllBtn.textContent = '📋 Copy All';
-        }, 2000);
+        showToast(`${prompts.length} prompt(s) copied!`, 'success');
     });
+}
+
+// ========================================
+// Export Function
+// ========================================
+
+function exportPrompts() {
+    const prompts = [];
+    document.querySelectorAll('#outputContainer .prompt-card').forEach(card => {
+        const style = card.querySelector('.prompt-style-tag').textContent;
+        const text = card.querySelector('.prompt-text').textContent;
+        prompts.push(`${style}\n${'='.repeat(40)}\n${text}`);
+    });
+
+    if (prompts.length === 0) {
+        showToast('No prompts to export', 'warning');
+        return;
+    }
+
+    const header = `PromptGen AI - Generated Prompts\nDate: ${new Date().toLocaleString()}\n${'='.repeat(50)}\n\n`;
+    const content = header + prompts.join('\n\n---\n\n');
+
+    const blob = new Blob([content], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `promptgen-${Date.now()}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+
+    showToast('Prompts exported!', 'success');
+}
+
+// ========================================
+// Prompt History (localStorage)
+// ========================================
+
+const HISTORY_KEY = 'promptgen_history';
+const MAX_HISTORY = 50;
+
+function getHistory() {
+    try {
+        return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+    } catch {
+        return [];
+    }
+}
+
+function saveToHistory(results) {
+    const history = getHistory();
+    const entry = {
+        id: Date.now(),
+        timestamp: new Date().toISOString(),
+        mode: currentMode,
+        idea: ideaInput.value.trim(),
+        prompts: results.map(r => ({
+            style: r.style,
+            label: r.label,
+            text: r.text
+        }))
+    };
+    history.unshift(entry);
+    // Keep only the latest entries
+    if (history.length > MAX_HISTORY) history.length = MAX_HISTORY;
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    renderHistory();
+}
+
+function renderHistory() {
+    const history = getHistory();
+
+    if (history.length === 0) {
+        historySection.style.display = 'none';
+        return;
+    }
+
+    historySection.style.display = 'block';
+    historyContainer.innerHTML = history.map(entry => {
+        const time = new Date(entry.timestamp).toLocaleString();
+        const modeIcon = entry.mode === 'refine' ? '✏️' : '⚡';
+        const promptsHTML = entry.prompts.map(p => `
+            <div class="history-prompt">
+                <span class="history-prompt-style">${p.label}</span>
+                <p class="history-prompt-text">${p.text.substring(0, 150)}${p.text.length > 150 ? '...' : ''}</p>
+                <button class="copy-btn" onclick="copyHistoryPrompt(this, \`${p.text.replace(/`/g, '\\`').replace(/\\/g, '\\\\')}\`)">📋 Copy</button>
+            </div>
+        `).join('');
+
+        return `
+            <div class="history-card">
+                <div class="history-card-header">
+                    <span class="history-mode">${modeIcon} ${entry.mode === 'refine' ? 'Refined' : 'Generated'}</span>
+                    <span class="history-time">${time}</span>
+                </div>
+                <p class="history-idea">"${entry.idea.substring(0, 100)}${entry.idea.length > 100 ? '...' : ''}"</p>
+                <div class="history-prompts">${promptsHTML}</div>
+            </div>
+        `;
+    }).join('');
+}
+
+function copyHistoryPrompt(button, text) {
+    navigator.clipboard.writeText(text).then(() => {
+        button.textContent = '✅';
+        showToast('Copied from history', 'success', 1500);
+        setTimeout(() => { button.textContent = '📋 Copy'; }, 2000);
+    });
+}
+
+function clearHistory() {
+    localStorage.removeItem(HISTORY_KEY);
+    historySection.style.display = 'none';
+    showToast('History cleared', 'info');
 }
 
 // ========================================
 // Event Listeners
 // ========================================
 
-generateBtn.addEventListener('click', generatePrompts);
-copyAllBtn.addEventListener('click', copyAllPrompts);
-
-// Generate on Ctrl+Enter
-ideaInput.addEventListener('keydown', (e) => {
-    if (e.ctrlKey && e.key === 'Enter') {
+generateBtn.addEventListener('click', () => {
+    if (currentMode === 'refine') {
+        refinePrompts();
+    } else {
         generatePrompts();
     }
 });
+copyAllBtn.addEventListener('click', copyAllPrompts);
+exportBtn.addEventListener('click', exportPrompts);
+clearHistoryBtn.addEventListener('click', clearHistory);
+
+// Generate/Refine on Ctrl+Enter
+ideaInput.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.key === 'Enter') {
+        if (currentMode === 'refine') {
+            refinePrompts();
+        } else {
+            generatePrompts();
+        }
+    }
+});
+
+// Load history on startup
+renderHistory();

@@ -27,11 +27,32 @@
                 <p class="tagline">Transform ideas into image prompts</p>
             </header>
 
+            <!-- Mode Tabs -->
+            <div class="mode-tabs">
+                <button class="mode-tab active" data-mode="generate">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                    Generate
+                </button>
+                <button class="mode-tab" data-mode="refine">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 20h9"></path>
+                        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                    </svg>
+                    Refine
+                </button>
+            </div>
+
             <!-- Input Card -->
             <div class="input-card">
-                <!-- API Key (optional, hidden by default if hardcoded) -->
                 <div class="section">
-                    <label class="section-label">Describe your idea</label>
+                    <div class="section-label-row">
+                        <label class="section-label" id="inputLabel">Describe your idea</label>
+                        <span class="char-counter" id="charCounter">0 chars</span>
+                    </div>
                     <textarea id="ideaInput"
                         placeholder="A model wearing a red silk dress in a garden at golden hour..."
                         rows="4"></textarea>
@@ -79,7 +100,13 @@
 
                 <!-- Style Selector -->
                 <div class="section">
-                    <label class="section-label">Style</label>
+                    <div class="section-label-row">
+                        <label class="section-label">Style</label>
+                        <div class="style-actions">
+                            <button class="style-action-btn" id="selectAllStyles">Select All</button>
+                            <button class="style-action-btn" id="clearAllStyles">Clear</button>
+                        </div>
+                    </div>
                     <div class="style-grid">
                         <label class="style-chip selected" data-style="maximum">
                             <input type="checkbox" checked>Maximum
@@ -114,7 +141,7 @@
                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
                     </svg>
-                    Generate Prompts
+                    <span id="btnText">Generate Prompts</span>
                 </button>
             </div>
 
@@ -122,16 +149,36 @@
             <section class="output-section" id="outputSection">
                 <div class="output-header">
                     <h2>Results</h2>
-                    <button id="copyAllBtn" class="copy-all-btn">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                        </svg>
-                        Copy All
-                    </button>
+                    <div class="output-actions">
+                        <button id="exportBtn" class="copy-all-btn" title="Export as .txt">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            Export
+                        </button>
+                        <button id="copyAllBtn" class="copy-all-btn">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                            </svg>
+                            Copy All
+                        </button>
+                    </div>
                 </div>
                 <div id="outputContainer" class="output-container"></div>
+            </section>
+
+            <!-- Prompt History -->
+            <section class="history-section" id="historySection" style="display: none;">
+                <div class="output-header">
+                    <h2>📜 History</h2>
+                    <button id="clearHistoryBtn" class="copy-all-btn">Clear All</button>
+                </div>
+                <div id="historyContainer" class="output-container"></div>
             </section>
 
             <!-- Footer -->
@@ -140,6 +187,9 @@
             </footer>
         </div>
     </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="toast-container"></div>
 
     <script src="gemini-api.js"></script>
     <script src="app.js"></script>

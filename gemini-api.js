@@ -3,11 +3,8 @@
 // With Vision Analysis & Retry Logic
 // ========================================
 
-// API calls are proxied through Vercel serverless functions
-// API key is stored securely in Vercel env vars
-const API_BASE = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-    ? 'http://localhost:3001'  // Local dev (direct Gemini calls via fallback)
-    : '';                      // Production (use /api/* proxy)
+// All API calls go through /api/* proxy routes
+// API key is stored securely in Vercel env vars (.env.local)
 
 // System prompt for image analysis
 const IMAGE_ANALYSIS_SYSTEM = `You are an expert visual analyzer for AI image generation prompts.
@@ -159,12 +156,53 @@ Each cell MUST have a DIFFERENT combination of:
 
 RESPOND WITH ONLY THE ENHANCED PROMPT. NO EXPLANATIONS.`;
 
+// System prompt for Prompt Refinement
+const REFINE_PROMPT_SYSTEM = `You are PromptRefiner, a specialist that takes rough or incomplete image generation prompts and enhances them into fully optimized prompts using the 8-Layer Architecture.
+
+## YOUR TASK:
+1. Analyze the user's raw prompt
+2. Identify which of the 8 layers are present, weak, or missing
+3. Enhance each layer while PRESERVING the user's original intent and creative vision
+4. Output a polished, production-ready prompt
+
+## 8-LAYER ARCHITECTURE (Reference):
+
+### Layer 1: Core Identity — Subject with specificity (age, ethnicity, defining features)
+### Layer 2: Spatial Context — Environment, time of day, atmosphere
+### Layer 3: Pose & Expression — Body language, hand placement, gaze, facial micro-expression
+### Layer 4: Wardrobe & Material Texture — Fabric type, material, texture, color, fit/drape
+### Layer 5: Technical Photography Stack — Camera body, lens mm, aperture, focal distance
+### Layer 6: Light Physics — Primary light direction, quality, fill, accent lights
+### Layer 7: Film/Color Science — Film stock/LUT, color temperature, tonal curve, grain
+### Layer 8: Quality Terminator — Resolution, detail level, render quality, anti-artifacts
+
+## REFINEMENT RULES:
+- PRESERVE the user's core idea — do NOT change the subject, setting, or concept
+- ENHANCE weak layers with specific, vivid details
+- ADD missing layers naturally (especially Layer 5-8 which users often skip)
+- Use narrative prose style, flowing naturally through all layers
+- Each refined prompt should be 120-180 words
+- Use "show don't tell" — describe light behavior, not "beautiful lighting"
+- Always end with quality terminators
+- Generate prompts in ENGLISH only
+
+## STYLE-SPECIFIC PRESETS (Apply when style is specified):
+
+### Maximum: Canon EOS R5 / Sony A7R V, 85mm f/1.2, "photorealistic, ultra detailed, 8K"
+### Cinematic: ARRI Alexa Mini LF, Cooke Anamorphic 50mm, "film grain, 2.39:1, cinematic grading"
+### Editorial: Hasselblad X2D 100C, XCD 80mm f/1.9, "high fashion, Vogue quality, clean whites"
+### Anime: Illustrated style, cinematic framing language, "cel shading, vibrant, Studio Ghibli"
+### Game Art: Unreal Engine 5, game camera language, "ray tracing, Lumen GI, photorealistic CGI"
+### Fantasy: 85mm f/1.4, "magical atmosphere, glowing particles, ethereal rim light, mystical fog"
+### Moody: Leica Q3 / M11, Summilux 50mm f/1.4, "low-key, noir shadows, chiaroscuro"
+### Vintage: Nikon FM2, Helios 44-2 58mm f/2, "Kodak Portra 400, organic grain, faded blacks"
+
+RESPOND WITH ONLY THE REFINED PROMPT. NO EXPLANATIONS, NO LAYER LABELS, NO MARKDOWN.`;
+
 class GeminiAPI {
-    constructor(apiKey) {
-        this.apiKey = apiKey; // Only used for local dev fallback
+    constructor() {
         this.maxRetries = 3;
         this.retryDelay = 2000; // 2 seconds
-        this.useProxy = !window.location.hostname.match(/^(localhost|127\.0\.0\.1)$/);
     }
 
     // ========================================
@@ -173,48 +211,20 @@ class GeminiAPI {
 
     async analyzeImage(base64Data, mimeType) {
         const userPrompt = 'Analyze this image for use in AI image generation prompts. Return structured JSON only.';
-        let text;
 
-        if (this.useProxy) {
-            // Production: use serverless proxy
-            const response = await fetch('/api/analyze', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    systemPrompt: IMAGE_ANALYSIS_SYSTEM,
-                    userPrompt,
-                    imageData: base64Data,
-                    mimeType
-                })
-            });
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.error || 'Vision API request failed');
-            text = data.text;
-        } else {
-            // Local dev: direct Gemini call
-            const VISION_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
-            const response = await fetch(`${VISION_URL}?key=${this.apiKey}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{
-                        role: 'user',
-                        parts: [
-                            { text: IMAGE_ANALYSIS_SYSTEM },
-                            { inlineData: { mimeType, data: base64Data } },
-                            { text: userPrompt }
-                        ]
-                    }],
-                    generationConfig: { temperature: 0.3, topK: 20, topP: 0.8, maxOutputTokens: 512 }
-                })
-            });
-            if (!response.ok) {
-                const err = await response.json();
-                throw new Error(err.error?.message || 'Vision API request failed');
-            }
-            const data = await response.json();
-            text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        }
+        const response = await fetch('/api/analyze', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                systemPrompt: IMAGE_ANALYSIS_SYSTEM,
+                userPrompt,
+                imageData: base64Data,
+                mimeType
+            })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Vision API request failed');
+        const text = data.text;
 
         // Parse JSON from response (handle potential markdown fences)
         let cleaned = text.trim();
@@ -248,7 +258,7 @@ class GeminiAPI {
             const prompt = this.buildUserPrompt(userIdea, style, hasReference, imageAnalysis);
 
             try {
-                const response = await this.callAPIWithRetry(prompt);
+                const response = await this.callAPIWithRetry('/api/generate', MASTERPROMPT_SYSTEM, prompt);
                 results[style] = response;
             } catch (error) {
                 results[style] = `Error: ${error.message}`;
@@ -294,11 +304,48 @@ class GeminiAPI {
         return prompt;
     }
 
-    async callAPIWithRetry(userPrompt, attempt = 1) {
+    // ========================================
+    // Prompt Refinement
+    // ========================================
+
+    async refinePrompt(rawPrompt, styles) {
+        const results = {};
+
+        for (const style of styles) {
+            const userPrompt = this.buildRefineUserPrompt(rawPrompt, style);
+
+            try {
+                const response = await this.callAPIWithRetry('/api/refine', REFINE_PROMPT_SYSTEM, userPrompt);
+                results[style] = response;
+            } catch (error) {
+                results[style] = `Error: ${error.message}`;
+            }
+
+            // Small delay between styles to avoid rate limiting
+            if (styles.length > 1) {
+                await this.delay(500);
+            }
+        }
+
+        return results;
+    }
+
+    buildRefineUserPrompt(rawPrompt, style) {
+        let prompt = `Refine and enhance this raw prompt into a ${style.toUpperCase()} style using the 8-Layer Architecture:\n\n`;
+        prompt += `Raw Prompt: "${rawPrompt}"\n`;
+        prompt += `Target Style: ${style}\n\n`;
+        prompt += `Analyze which layers are weak or missing, then output a fully enhanced version.`;
+        return prompt;
+    }
+
+    // ========================================
+    // Shared API Call Logic (Proxy Only)
+    // ========================================
+
+    async callAPIWithRetry(endpoint, systemPrompt, userPrompt, attempt = 1) {
         try {
-            return await this.callAPI(userPrompt);
+            return await this.callAPI(endpoint, systemPrompt, userPrompt);
         } catch (error) {
-            // Check if we should retry
             const isRateLimited = error.message.includes('429') ||
                 error.message.includes('exhausted') ||
                 error.message.includes('quota') ||
@@ -307,57 +354,29 @@ class GeminiAPI {
             if (isRateLimited && attempt < this.maxRetries) {
                 console.log(`Rate limited. Retrying in ${this.retryDelay * attempt}ms... (attempt ${attempt}/${this.maxRetries})`);
                 await this.delay(this.retryDelay * attempt);
-                return this.callAPIWithRetry(userPrompt, attempt + 1);
+                return this.callAPIWithRetry(endpoint, systemPrompt, userPrompt, attempt + 1);
             }
 
             throw error;
         }
     }
 
-    delay(ms) {
-        return new Promise(resolve => setTimeout(resolve, ms));
+    async callAPI(endpoint, systemPrompt, userPrompt) {
+        const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ systemPrompt, userPrompt })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'API request failed');
+        return data.text;
     }
 
-    async callAPI(userPrompt) {
-        if (this.useProxy) {
-            // Production: use serverless proxy
-            const response = await fetch('/api/generate', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    systemPrompt: MASTERPROMPT_SYSTEM,
-                    userPrompt
-                })
-            });
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.error || 'API request failed');
-            return data.text;
-        } else {
-            // Local dev: direct Gemini call
-            const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent';
-            const response = await fetch(`${GEMINI_URL}?key=${this.apiKey}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{
-                        role: 'user',
-                        parts: [
-                            { text: MASTERPROMPT_SYSTEM },
-                            { text: userPrompt }
-                        ]
-                    }],
-                    generationConfig: { temperature: 0.7, topK: 40, topP: 0.95, maxOutputTokens: 1024 }
-                })
-            });
-            if (!response.ok) {
-                const error = await response.json();
-                throw new Error(error.error?.message || 'API request failed');
-            }
-            const data = await response.json();
-            return data.candidates?.[0]?.content?.parts?.[0]?.text || 'No response generated';
-        }
+    delay(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
     }
 }
 
 // Export for use in app.js
 window.GeminiAPI = GeminiAPI;
+
