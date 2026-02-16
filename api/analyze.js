@@ -1,6 +1,8 @@
 // Vercel Serverless: Proxy to Gemini Vision API for image analysis
 // API key AND system prompts are stored securely server-side
 
+import { applyRateLimit } from './_rateLimit.js';
+
 const GEMINI_VISION_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
 
 // CORS: Only allow requests from own domain
@@ -54,6 +56,9 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') {
         return res.status(405).json({ error: 'Method not allowed' });
     }
+
+    // Rate limiting
+    if (applyRateLimit(req, res)) return;
 
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
