@@ -67,7 +67,7 @@ class GeminiAPI {
                 const response = await this.callAPIWithRetry('/api/generate', prompt);
                 results[style] = response;
             } catch (error) {
-                results[style] = `Error: ${error.message}`;
+                results[style] = `Error: ${this.friendlyError(error.message)}`;
             }
 
             // Small delay between styles to avoid rate limiting
@@ -124,7 +124,7 @@ class GeminiAPI {
                 const response = await this.callAPIWithRetry('/api/refine', userPrompt);
                 results[style] = response;
             } catch (error) {
-                results[style] = `Error: ${error.message}`;
+                results[style] = `Error: ${this.friendlyError(error.message)}`;
             }
 
             // Small delay between styles to avoid rate limiting
@@ -158,8 +158,15 @@ class GeminiAPI {
                 error.message.includes('rate');
 
             if (isRateLimited && attempt < this.maxRetries) {
-                console.log(`Rate limited. Retrying in ${this.retryDelay * attempt}ms... (attempt ${attempt}/${this.maxRetries})`);
-                await this.delay(this.retryDelay * attempt);
+                const waitTime = this.retryDelay * attempt;
+                console.log(`⏳ Rate limited. Auto-retrying in ${waitTime / 1000}s... (attempt ${attempt}/${this.maxRetries})`);
+
+                // Dispatch event so UI can show retry status
+                window.dispatchEvent(new CustomEvent('api-retry', {
+                    detail: { attempt, maxRetries: this.maxRetries, waitMs: waitTime }
+                }));
+
+                await this.delay(waitTime);
                 return this.callAPIWithRetry(endpoint, userPrompt, attempt + 1);
             }
 
@@ -168,14 +175,43 @@ class GeminiAPI {
     }
 
     async callAPI(endpoint, userPrompt) {
-        const response = await fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ userPrompt })
-        });
-        const data = await response.json();
+        let response;
+        try {
+            response = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userPrompt })
+            });
+        } catch (networkError) {
+            throw new Error('Network error — check your internet connection');
+        }
+
+        let data;
+        try {
+            data = await response.json();
+        } catch (parseError) {
+            throw new Error('Server returned an invalid response');
+        }
+
         if (!response.ok) throw new Error(data.error || 'API request failed');
         return data.text;
+    }
+
+    // Friendly error messages for users
+    friendlyError(msg) {
+        if (msg.includes('429') || msg.includes('exhausted') || msg.includes('quota')) {
+            return 'API quota habis. Coba lagi dalam 1-2 menit 🕐';
+        }
+        if (msg.includes('Network error')) {
+            return 'Koneksi internet bermasalah. Cek koneksi kamu 📡';
+        }
+        if (msg.includes('invalid response')) {
+            return 'Server sedang bermasalah. Coba lagi nanti 🔧';
+        }
+        if (msg.includes('API key')) {
+            return 'Konfigurasi API bermasalah. Hubungi admin 🔑';
+        }
+        return msg;
     }
 
     delay(ms) {

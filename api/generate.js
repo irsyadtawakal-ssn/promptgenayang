@@ -3,6 +3,22 @@
 
 const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent';
 
+// CORS: Only allow requests from own domain
+function setCorsHeaders(req, res) {
+    const origin = req.headers.origin || '';
+    const allowed = process.env.ALLOWED_ORIGIN || '';
+    // Allow own Vercel domain, preview deploys, and localhost for dev
+    if (
+        origin === allowed ||
+        origin.endsWith('.vercel.app') ||
+        origin.startsWith('http://localhost')
+    ) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+    }
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+}
+
 // System prompt - hidden from client
 const MASTERPROMPT_SYSTEM = `You are MasterPrompt, a Prompt Enhancement Specialist for image generation.
 
@@ -128,10 +144,7 @@ Each cell MUST have a DIFFERENT combination of:
 RESPOND WITH ONLY THE ENHANCED PROMPT. NO EXPLANATIONS.`;
 
 export default async function handler(req, res) {
-    // CORS
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    setCorsHeaders(req, res);
 
     if (req.method === 'OPTIONS') {
         return res.status(200).end();
@@ -148,6 +161,14 @@ export default async function handler(req, res) {
 
     try {
         const { userPrompt } = req.body;
+
+        // Input validation
+        if (!userPrompt || typeof userPrompt !== 'string' || userPrompt.trim().length === 0) {
+            return res.status(400).json({ error: 'Prompt is required' });
+        }
+        if (userPrompt.length > 5000) {
+            return res.status(400).json({ error: 'Prompt too long (max 5000 characters)' });
+        }
 
         const response = await fetch(`${GEMINI_API_URL}?key=${apiKey}`, {
             method: 'POST',

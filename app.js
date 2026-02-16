@@ -1,10 +1,22 @@
 // ========================================
-// PromptGen AI - App Logic v5.0
+// PromptGen AI - App Logic v6.0
 // Toast, History, Export, Regenerate, Counter
+// Security: XSS prevention, error boundaries
 // ========================================
 
-// API key is stored securely server-side in .env.local
+// API key AND system prompts are stored securely server-side
 // All calls go through /api/* proxy routes
+
+// ========================================
+// Security: HTML Escaping (XSS Prevention)
+// ========================================
+
+function escapeHTML(str) {
+    if (typeof str !== 'string') return '';
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
 
 // Style labels for display
 const STYLE_LABELS = {
@@ -385,17 +397,17 @@ function updateAnalysisDisplay() {
     const htmlParts = validAnalyses.map((analysis, i) => {
         const icon = CATEGORY_ICONS[analysis.category] || '🔍';
         const colorsHTML = analysis.colors && analysis.colors.length > 0
-            ? `<div class="analysis-colors">${analysis.colors.map(c => `<span class="color-tag">${c}</span>`).join('')}</div>`
+            ? `<div class="analysis-colors">${analysis.colors.map(c => `<span class="color-tag">${escapeHTML(c)}</span>`).join('')}</div>`
             : '';
         return `
             <div class="analysis-item">
                 <div class="analysis-header">
                     <span class="analysis-icon">${icon}</span>
                     <div class="analysis-info">
-                        <span class="analysis-category">${analysis.category.charAt(0).toUpperCase() + analysis.category.slice(1)}</span>
+                        <span class="analysis-category">${escapeHTML(analysis.category.charAt(0).toUpperCase() + analysis.category.slice(1))}</span>
                     </div>
                 </div>
-                <p class="analysis-description">${analysis.description}</p>
+                <p class="analysis-description">${escapeHTML(analysis.description)}</p>
                 ${colorsHTML}
             </div>
         `;
@@ -641,22 +653,24 @@ function createLoadingCard(styleLabel, isRefine = false) {
 function createPromptCardHTML(styleLabel, promptText, isRefine = false, styleKey = '', originalIdea = '') {
     const wordCount = promptText.split(/\s+/).length;
     const badge = isRefine ? '<span class="refine-badge">REFINED</span>' : '';
-    const escapedIdea = originalIdea.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    const safeIdea = escapeHTML(originalIdea);
+    const safeText = escapeHTML(promptText);
+    const safeStyleKey = escapeHTML(styleKey);
 
     return `
-        <div class="prompt-card${isRefine ? ' refined' : ''}" data-style="${styleKey}" data-idea="${escapedIdea}">
+        <div class="prompt-card${isRefine ? ' refined' : ''}" data-style="${safeStyleKey}" data-idea="${safeIdea}" data-refine="${isRefine}">
             <div class="prompt-card-header">
                 <div class="prompt-style-wrapper">
-                    <span class="prompt-style-tag">${styleLabel}</span>
+                    <span class="prompt-style-tag">${escapeHTML(styleLabel)}</span>
                     ${badge}
                 </div>
                 <div class="prompt-meta">
                     <span class="word-count">${wordCount} words</span>
-                    <button class="regen-btn" onclick="regeneratePrompt(this, '${styleKey}', '${escapedIdea}', ${isRefine})" title="Regenerate">🔄</button>
-                    <button class="copy-btn" onclick="copyPrompt(this)">📋 Copy</button>
+                    <button class="regen-btn" title="Regenerate">🔄</button>
+                    <button class="copy-btn">📋 Copy</button>
                 </div>
             </div>
-            <p class="prompt-text">${promptText}</p>
+            <p class="prompt-text">${safeText}</p>
         </div>
     `;
 }
@@ -665,20 +679,49 @@ function createPromptCardHTML(styleLabel, promptText, isRefine = false, styleKey
 // Copy Functions
 // ========================================
 
+// Delegated event listeners for prompt cards (no inline onclick)
+document.addEventListener('click', (e) => {
+    const copyBtn = e.target.closest('.prompt-card .copy-btn');
+    const regenBtn = e.target.closest('.prompt-card .regen-btn');
+
+    if (copyBtn) {
+        const card = copyBtn.closest('.prompt-card');
+        const text = card.querySelector('.prompt-text').textContent;
+        navigator.clipboard.writeText(text).then(() => {
+            copyBtn.textContent = '✅ Copied!';
+            copyBtn.classList.add('copied');
+            showToast('Prompt copied to clipboard', 'success', 1500);
+            setTimeout(() => {
+                copyBtn.textContent = '📋 Copy';
+                copyBtn.classList.remove('copied');
+            }, 2000);
+        });
+    }
+
+    if (regenBtn) {
+        const card = regenBtn.closest('.prompt-card');
+        const styleKey = card.dataset.style;
+        const originalIdea = card.dataset.idea;
+        const isRefine = card.dataset.refine === 'true';
+        regeneratePrompt(regenBtn, styleKey, originalIdea, isRefine);
+    }
+
+    // History copy button
+    const histCopyBtn = e.target.closest('.history-prompt .copy-btn');
+    if (histCopyBtn) {
+        const histPrompt = histCopyBtn.closest('.history-prompt');
+        const text = histPrompt.querySelector('.history-prompt-text').textContent;
+        navigator.clipboard.writeText(text).then(() => {
+            histCopyBtn.textContent = '✅';
+            showToast('Copied from history', 'success', 1500);
+            setTimeout(() => { histCopyBtn.textContent = '📋 Copy'; }, 2000);
+        });
+    }
+});
+
+// Legacy function kept for compatibility
 function copyPrompt(button) {
-    const card = button.closest('.prompt-card');
-    const text = card.querySelector('.prompt-text').textContent;
-
-    navigator.clipboard.writeText(text).then(() => {
-        button.textContent = '✅ Copied!';
-        button.classList.add('copied');
-        showToast('Prompt copied to clipboard', 'success', 1500);
-
-        setTimeout(() => {
-            button.textContent = '📋 Copy';
-            button.classList.remove('copied');
-        }, 2000);
-    });
+    // Now handled by delegated event listener above
 }
 
 function copyAllPrompts() {
@@ -781,9 +824,9 @@ function renderHistory() {
         const modeIcon = entry.mode === 'refine' ? '✏️' : '⚡';
         const promptsHTML = entry.prompts.map(p => `
             <div class="history-prompt">
-                <span class="history-prompt-style">${p.label}</span>
-                <p class="history-prompt-text">${p.text.substring(0, 150)}${p.text.length > 150 ? '...' : ''}</p>
-                <button class="copy-btn" onclick="copyHistoryPrompt(this, \`${p.text.replace(/`/g, '\\`').replace(/\\/g, '\\\\')}\`)">📋 Copy</button>
+                <span class="history-prompt-style">${escapeHTML(p.label)}</span>
+                <p class="history-prompt-text">${escapeHTML(p.text)}</p>
+                <button class="copy-btn">📋 Copy</button>
             </div>
         `).join('');
 
@@ -791,22 +834,17 @@ function renderHistory() {
             <div class="history-card">
                 <div class="history-card-header">
                     <span class="history-mode">${modeIcon} ${entry.mode === 'refine' ? 'Refined' : 'Generated'}</span>
-                    <span class="history-time">${time}</span>
+                    <span class="history-time">${escapeHTML(time)}</span>
                 </div>
-                <p class="history-idea">"${entry.idea.substring(0, 100)}${entry.idea.length > 100 ? '...' : ''}"</p>
+                <p class="history-idea">"${escapeHTML(entry.idea.substring(0, 100))}${entry.idea.length > 100 ? '...' : ''}"</p>
                 <div class="history-prompts">${promptsHTML}</div>
             </div>
         `;
     }).join('');
 }
 
-function copyHistoryPrompt(button, text) {
-    navigator.clipboard.writeText(text).then(() => {
-        button.textContent = '✅';
-        showToast('Copied from history', 'success', 1500);
-        setTimeout(() => { button.textContent = '📋 Copy'; }, 2000);
-    });
-}
+// copyHistoryPrompt is now handled by delegated event listener
+function copyHistoryPrompt() { }
 
 function clearHistory() {
     localStorage.removeItem(HISTORY_KEY);
@@ -842,3 +880,12 @@ ideaInput.addEventListener('keydown', (e) => {
 
 // Load history on startup
 renderHistory();
+
+// ========================================
+// API Retry UX Listener
+// ========================================
+
+window.addEventListener('api-retry', (e) => {
+    const { attempt, maxRetries, waitMs } = e.detail;
+    showToast(`Rate limited — auto-retrying (${attempt}/${maxRetries})...`, 'warning', waitMs);
+});

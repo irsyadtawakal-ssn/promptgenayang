@@ -3,6 +3,21 @@
 
 const GEMINI_VISION_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
 
+// CORS: Only allow requests from own domain
+function setCorsHeaders(req, res) {
+    const origin = req.headers.origin || '';
+    const allowed = process.env.ALLOWED_ORIGIN || '';
+    if (
+        origin === allowed ||
+        origin.endsWith('.vercel.app') ||
+        origin.startsWith('http://localhost')
+    ) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+    }
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+}
+
 // System prompt - hidden from client
 const IMAGE_ANALYSIS_SYSTEM = `You are an expert visual analyzer for AI image generation prompts.
 
@@ -30,10 +45,7 @@ Analyze the uploaded image and return a JSON object with these fields:
 - RESPOND WITH ONLY THE JSON. No markdown, no explanation, no code fences.`;
 
 export default async function handler(req, res) {
-    // CORS
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    setCorsHeaders(req, res);
 
     if (req.method === 'OPTIONS') {
         return res.status(200).end();
@@ -50,6 +62,21 @@ export default async function handler(req, res) {
 
     try {
         const { userPrompt, imageData, mimeType } = req.body;
+
+        // Input validation
+        if (!userPrompt || typeof userPrompt !== 'string') {
+            return res.status(400).json({ error: 'Prompt is required' });
+        }
+        if (!imageData || typeof imageData !== 'string') {
+            return res.status(400).json({ error: 'Image data is required' });
+        }
+        if (!mimeType || !mimeType.startsWith('image/')) {
+            return res.status(400).json({ error: 'Valid image MIME type is required' });
+        }
+        // Limit image size (~10MB base64)
+        if (imageData.length > 14_000_000) {
+            return res.status(400).json({ error: 'Image too large (max 10MB)' });
+        }
 
         const response = await fetch(`${GEMINI_VISION_URL}?key=${apiKey}`, {
             method: 'POST',
