@@ -1,7 +1,33 @@
 // Vercel Serverless: Proxy to Gemini Vision API for image analysis
-// API key is stored securely in Vercel env vars
+// API key AND system prompts are stored securely server-side
 
 const GEMINI_VISION_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
+
+// System prompt - hidden from client
+const IMAGE_ANALYSIS_SYSTEM = `You are an expert visual analyzer for AI image generation prompts.
+
+Analyze the uploaded image and return a JSON object with these fields:
+
+{
+  "category": "one of: clothing, accessory, product, person, environment, food, vehicle, animal, other",
+  "layer": "the matching 8-Layer prompt layer: wardrobe, identity, spatial, pose, photography, lighting, color, quality",
+  "description": "A rich, detailed description optimized for image generation prompts. Include: type, color, material, texture, pattern, fit/shape, notable details. Use vivid, specific language. 30-60 words.",
+  "colors": ["array of 2-4 dominant colors using descriptive names like 'deep burgundy' not just 'red'"],
+  "materials": ["array of 1-3 materials/textures detected"],
+  "keywords": "5-8 comma-separated keywords for prompt enhancement"
+}
+
+## Category → Layer Mapping:
+- clothing/accessory → "wardrobe" (Layer 4: Wardrobe & Material Texture)
+- person/face → "identity" (Layer 1: Core Identity)
+- environment/landscape/interior → "spatial" (Layer 2: Spatial Context)
+- product/food/vehicle/animal/other → "wardrobe" (incorporate as held item or context)
+
+## Rules:
+- Be EXTREMELY specific about materials and textures (e.g., "brushed cotton twill" not just "cotton")
+- Describe colors with nuance (e.g., "warm honey brown with amber undertones" not just "brown")
+- For clothing: always mention fit, drape, and construction details
+- RESPOND WITH ONLY THE JSON. No markdown, no explanation, no code fences.`;
 
 export default async function handler(req, res) {
     // CORS
@@ -23,7 +49,7 @@ export default async function handler(req, res) {
     }
 
     try {
-        const { systemPrompt, userPrompt, imageData, mimeType } = req.body;
+        const { userPrompt, imageData, mimeType } = req.body;
 
         const response = await fetch(`${GEMINI_VISION_URL}?key=${apiKey}`, {
             method: 'POST',
@@ -33,7 +59,7 @@ export default async function handler(req, res) {
                     {
                         role: 'user',
                         parts: [
-                            { text: systemPrompt },
+                            { text: IMAGE_ANALYSIS_SYSTEM },
                             {
                                 inlineData: {
                                     mimeType: mimeType,
