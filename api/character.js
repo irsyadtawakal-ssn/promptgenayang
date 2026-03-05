@@ -89,11 +89,12 @@ Your task: Given character attributes from the user, generate a complete Nano-Ba
       "focus": "Pin-sharp focus on the iris of the eye"
     }
   },
-  "cinematic_polish": {
-    "film_stock": "[KODAK_VISION3 / FUJI_ETERNIA / ARRI_LOGC / DIGITAL_CLEAN — match style]",
-    "lens_artifacts": "Organic lens flares, 0.02 chromatic aberration",
-    "grain": "Fine 35mm silver halide grain",
-    "color_science": "Arri Log-C conversion"
+  "camera_body": "[Sony A7R V / Canon EOS R5 — pick one matching fidelity level]",
+  "quality_directive": {
+    "resolution": "4K ultra-sharp",
+    "skin_accuracy": "true-to-life skin tone, visible pores, natural texture — no beauty filter",
+    "color_fidelity": "neutral white balance, accurate hair and eye color",
+    "no_artifacts": "no grain, no lens flares, no vignette — clean reference output"
   },
   "technical_parameters": {
     "temperature": 0.3,

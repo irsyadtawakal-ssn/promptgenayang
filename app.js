@@ -752,11 +752,11 @@ async function generateCharacterPrompts() {
 function createCharacterCardHTML(styleLabel, displayText, rawJSON, styleKey, originalIdea) {
     const safeIdea = escapeHTML(originalIdea);
     const safeStyle = escapeHTML(styleKey);
-    const safeRaw = escapeHTML(rawJSON);
+    const encodedRaw = encodeURIComponent(rawJSON);
     const lineCount = displayText.split('\n').length;
 
     return `
-        <div class="prompt-card character" data-style="${safeStyle}" data-idea="${safeIdea}" data-refine="false" data-character="true" data-raw="${safeRaw}">
+        <div class="prompt-card character" data-style="${safeStyle}" data-idea="${safeIdea}" data-refine="false" data-character="true" data-raw="${encodedRaw}">
             <div class="prompt-card-header">
                 <div class="prompt-style-wrapper">
                     <span class="prompt-style-tag">${escapeHTML(styleLabel)}</span>
@@ -846,9 +846,9 @@ document.addEventListener('click', (e) => {
     if (copyBtn) {
         const card = copyBtn.closest('.prompt-card');
         const isCharacter = card.dataset.character === 'true';
-        // For character cards, copy the raw JSON; for others copy displayed text
+        // For character cards, decode the URI-encoded raw JSON; for others copy displayed text
         const text = isCharacter && card.dataset.raw
-            ? card.dataset.raw
+            ? decodeURIComponent(card.dataset.raw)
             : card.querySelector('.prompt-text').textContent;
         navigator.clipboard.writeText(text).then(() => {
             copyBtn.textContent = '✅ Copied!';
