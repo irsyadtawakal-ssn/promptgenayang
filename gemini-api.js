@@ -261,7 +261,9 @@ class GeminiAPI {
         });
 
         prompt += `\nStyle: ${style}\n`;
-        prompt += `\nBackground: PURE WHITE STUDIO (mandatory, do not change)\n`;
+        prompt += `\nBackground: PURE WHITE SEAMLESS STUDIO (mandatory, do not change)\n`;
+        prompt += `\nShot: MEDIUM SHOT — waist-up framing, 50mm lens, f/2.0 (mandatory)\n`;
+        prompt += `\nPose: Character MUST face DIRECTLY toward the camera — strictly front-facing, NO 3/4 angle, NO profile, NO looking-away shots\n`;
         prompt += `\nGenerate the complete Nano-Banana DNA JSON for this character. Fill all fields intelligently. Output only valid JSON, no other text.`;
         return prompt;
     }
