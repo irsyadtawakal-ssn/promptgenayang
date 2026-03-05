@@ -59,7 +59,7 @@ Your task: Given character attributes from the user, generate a complete Nano-Ba
     },
     "visual_asymmetry_nodes": {
       "facial_asymmetry": "[ONE_EYEBROW_SLIGHTLY_HIGHER / NON_SYMMETRICAL_SMILE — pick one natural asymmetry]",
-      "body_posture": "[ASYMMETRIC_SHOULDER_LEAN / HEAD_TILT_LEFT / HEAD_TILT_RIGHT — pick one]",
+      "body_posture": "FACING_CAMERA_DIRECT — [ASYMMETRIC_SHOULDER_LEAN / SUBTLE_HEAD_TILT — pick one subtle variation, always front-facing]",
       "hair_imperfection": "[STRAY_HAIR_STRANDS_ACROSS_FACE / UNKEMPT_PARTING / WIND_TOUSLED — pick one]"
     },
     "human_imperfections": {
@@ -82,9 +82,10 @@ Your task: Given character attributes from the user, generate a complete Nano-Ba
   "atmospheric_storytelling": {
     "background": "Pure white seamless studio backdrop — clean identity isolation",
     "lighting": "[SOFT_STUDIO_BEAUTY / DRAMATIC_SIDE_LIGHT — pick one that flatters the character]",
+    "shot_type": "MEDIUM_SHOT — waist-up, character centered in frame",
     "optics": {
-      "lens": "[85mm for portrait / 50mm for MCU / 35mm for full body]",
-      "f_stop": "[f/1.4 shallow / f/2.0 medium / f/5.6 full body]",
+      "lens": "50mm — medium shot standard",
+      "f_stop": "f/2.0",
       "focus": "Pin-sharp focus on the iris of the eye"
     }
   },
@@ -104,10 +105,12 @@ Your task: Given character attributes from the user, generate a complete Nano-Ba
 
 ## CRITICAL RULES:
 1. Background MUST ALWAYS be PURE WHITE SEAMLESS STUDIO — this is a character identity reference, not a scene
-2. Fill all placeholders based on user character attributes
-3. If user leaves fields blank, invent logical defaults that match the vibe
-4. Output ONLY valid JSON — NO markdown, NO explanations, NO extra text
-5. The JSON must be parseable`;
+2. Character MUST always face directly toward the camera — no profile or 3/4 turned shots
+3. Shot MUST always be MEDIUM SHOT (waist-up) — 50mm lens, f/2.0
+4. Fill all placeholders based on user character attributes
+5. If user leaves fields blank, invent logical defaults that match the vibe
+6. Output ONLY valid JSON — NO markdown, NO explanations, NO extra text
+7. The JSON must be parseable`;
 
 
 export default async function handler(req, res) {
