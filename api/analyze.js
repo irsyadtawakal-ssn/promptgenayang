@@ -3,7 +3,24 @@
 
 import { applyRateLimit } from './_rateLimit.js';
 
-const GEMINI_VISION_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
+const GEMINI_PRIMARY_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-preview:generateContent';
+const GEMINI_FALLBACK_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent';
+
+async function callGeminiWithFallback(apiKey, body) {
+    let response = await fetch(`${GEMINI_PRIMARY_URL}?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    });
+    if (response.status === 404 || response.status === 503) {
+        response = await fetch(`${GEMINI_FALLBACK_URL}?key=${apiKey}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+    }
+    return response;
+}
 
 // CORS: Only allow requests from own domain
 function setCorsHeaders(req, res) {
@@ -83,32 +100,28 @@ export default async function handler(req, res) {
             return res.status(400).json({ error: 'Image too large (max 10MB)' });
         }
 
-        const response = await fetch(`${GEMINI_VISION_URL}?key=${apiKey}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                contents: [
-                    {
-                        role: 'user',
-                        parts: [
-                            { text: IMAGE_ANALYSIS_SYSTEM },
-                            {
-                                inlineData: {
-                                    mimeType: mimeType,
-                                    data: imageData
-                                }
-                            },
-                            { text: userPrompt }
-                        ]
-                    }
-                ],
-                generationConfig: {
-                    temperature: 0.3,
-                    topK: 20,
-                    topP: 0.8,
-                    maxOutputTokens: 512,
+        const response = await callGeminiWithFallback(apiKey, {
+            contents: [
+                {
+                    role: 'user',
+                    parts: [
+                        { text: IMAGE_ANALYSIS_SYSTEM },
+                        {
+                            inlineData: {
+                                mimeType: mimeType,
+                                data: imageData
+                            }
+                        },
+                        { text: userPrompt }
+                    ]
                 }
-            })
+            ],
+            generationConfig: {
+                temperature: 0.3,
+                topK: 20,
+                topP: 0.8,
+                maxOutputTokens: 512,
+            }
         });
 
         const data = await response.json();

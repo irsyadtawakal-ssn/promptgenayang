@@ -3,7 +3,24 @@
 
 import { applyRateLimit } from './_rateLimit.js';
 
-const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-lite:generateContent';
+const GEMINI_PRIMARY_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-preview:generateContent';
+const GEMINI_FALLBACK_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent';
+
+async function callGeminiWithFallback(apiKey, body) {
+    let response = await fetch(`${GEMINI_PRIMARY_URL}?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    });
+    if (response.status === 404 || response.status === 503) {
+        response = await fetch(`${GEMINI_FALLBACK_URL}?key=${apiKey}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+    }
+    return response;
+}
 
 // CORS: Only allow requests from own domain
 function setCorsHeaders(req, res) {
@@ -93,26 +110,22 @@ export default async function handler(req, res) {
             return res.status(400).json({ error: 'Prompt too long (max 5000 characters)' });
         }
 
-        const response = await fetch(`${GEMINI_API_URL}?key=${apiKey}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                contents: [
-                    {
-                        role: 'user',
-                        parts: [
-                            { text: REFINE_PROMPT_SYSTEM },
-                            { text: userPrompt }
-                        ]
-                    }
-                ],
-                generationConfig: {
-                    temperature: 0.5,
-                    topK: 30,
-                    topP: 0.9,
-                    maxOutputTokens: 1024,
+        const response = await callGeminiWithFallback(apiKey, {
+            contents: [
+                {
+                    role: 'user',
+                    parts: [
+                        { text: REFINE_PROMPT_SYSTEM },
+                        { text: userPrompt }
+                    ]
                 }
-            })
+            ],
+            generationConfig: {
+                temperature: 0.5,
+                topK: 30,
+                topP: 0.9,
+                maxOutputTokens: 1024,
+            }
         });
 
         const data = await response.json();

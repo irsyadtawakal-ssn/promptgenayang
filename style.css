@@ -99,7 +99,7 @@ body {
     border-radius: var(--radius-pill);
     padding: 0.25rem;
     margin-bottom: 1.25rem;
-    max-width: 280px;
+    max-width: 380px;
     margin-left: auto;
     margin-right: auto;
 }
@@ -1222,4 +1222,124 @@ textarea:focus {
 .history-prompt .copy-btn {
     font-size: 0.65rem;
     padding: 0.2rem 0.4rem;
+}
+
+/* ========================================
+   Character Creator
+   ======================================== */
+
+.character-section {
+    border-top: 1px solid var(--border);
+    padding-top: 1.25rem;
+}
+
+.character-hint {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-bottom: 1rem;
+    line-height: 1.5;
+}
+
+.char-form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+}
+
+.char-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.char-field--full {
+    grid-column: 1 / -1;
+}
+
+.char-field label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.char-field input,
+.char-field select {
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    font-size: 0.825rem;
+    color: var(--text);
+    transition: border-color 200ms, background 200ms;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.char-field input::placeholder {
+    color: var(--text-muted);
+}
+
+.char-field input:focus,
+.char-field select:focus {
+    outline: none;
+    border-color: var(--accent);
+    background: var(--bg-card);
+}
+
+.char-field select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.625rem center;
+    padding-right: 2rem;
+    cursor: pointer;
+}
+
+.char-field select option {
+    background: var(--bg-card);
+    color: var(--text);
+}
+
+/* Character badge on prompt cards */
+.character-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1rem 0.5rem;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    background: rgba(52, 211, 153, 0.1);
+    color: var(--success);
+    border-radius: var(--radius-pill);
+    text-transform: uppercase;
+}
+
+/* Character card accent */
+.prompt-card.character {
+    border-left: 3px solid var(--success);
+}
+
+@media (max-width: 480px) {
+    .char-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .char-field--full {
+        grid-column: 1;
+    }
+}
+
+/* Character DNA card display */
+.character-dna-display {
+    white-space: pre;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 0.75rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    overflow-x: auto;
+    margin: 0;
+    padding: 0;
 }

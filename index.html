@@ -50,8 +50,6 @@
                 <p class="tagline">Transform ideas into image prompts</p>
             </header>
 
-            <!-- TODO: Uncomment to re-enable Refine tab -->
-            <!--
             <div class="mode-tabs">
                 <button class="mode-tab active" data-mode="generate">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -59,6 +57,14 @@
                         <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
                     </svg>
                     Generate
+                </button>
+                <button class="mode-tab" data-mode="character">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="8" r="4"></circle>
+                        <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"></path>
+                    </svg>
+                    Character
                 </button>
                 <button class="mode-tab" data-mode="refine">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -69,11 +75,10 @@
                     Refine
                 </button>
             </div>
-            -->
 
             <!-- Input Card -->
             <div class="input-card">
-                <div class="section">
+                <div class="section" id="ideaSection">
                     <div class="section-label-row">
                         <label class="section-label" id="inputLabel">Describe your idea</label>
                         <span class="char-counter" id="charCounter">0 chars</span>
@@ -81,6 +86,70 @@
                     <textarea id="ideaInput"
                         placeholder="A model wearing a red silk dress in a garden at golden hour..."
                         rows="4"></textarea>
+                </div>
+
+                <!-- Character Creator Form -->
+                <div class="section character-section" id="characterSection" style="display: none;">
+                    <label class="section-label">Character Details</label>
+                    <p class="character-hint">Fill in any fields you want — leave the rest blank for AI to decide.</p>
+                    <div class="char-form-grid">
+                        <div class="char-field">
+                            <label for="charEthnicity">Ethnicity / Heritage</label>
+                            <input type="text" id="charEthnicity"
+                                placeholder="e.g. Southeast Asian, Brazilian, Nordic...">
+                        </div>
+                        <div class="char-field">
+                            <label for="charAge">Age</label>
+                            <input type="text" id="charAge" placeholder="e.g. 22, late 30s, 50s...">
+                        </div>
+                        <div class="char-field">
+                            <label for="charGender">Gender</label>
+                            <select id="charGender">
+                                <option value="">AI decides</option>
+                                <option value="Female">Female</option>
+                                <option value="Male">Male</option>
+                                <option value="Non-binary">Non-binary</option>
+                                <option value="Androgynous">Androgynous</option>
+                            </select>
+                        </div>
+                        <div class="char-field">
+                            <label for="charHair">Hair</label>
+                            <input type="text" id="charHair" placeholder="e.g. long black wavy, short platinum...">
+                        </div>
+                        <div class="char-field">
+                            <label for="charEyes">Eyes</label>
+                            <input type="text" id="charEyes"
+                                placeholder="e.g. almond-shaped dark brown, piercing green...">
+                        </div>
+                        <div class="char-field">
+                            <label for="charBuild">Body Build</label>
+                            <select id="charBuild">
+                                <option value="">AI decides</option>
+                                <option value="Petite">Petite</option>
+                                <option value="Slender">Slender</option>
+                                <option value="Athletic">Athletic</option>
+                                <option value="Curvy">Curvy</option>
+                                <option value="Muscular">Muscular</option>
+                                <option value="Tall and lean">Tall and lean</option>
+                                <option value="Broad and powerful">Broad and powerful</option>
+                            </select>
+                        </div>
+                        <div class="char-field">
+                            <label for="charSkinTone">Skin Tone</label>
+                            <input type="text" id="charSkinTone"
+                                placeholder="e.g. deep ebony, warm olive, porcelain...">
+                        </div>
+                        <div class="char-field char-field--full">
+                            <label for="charDistinctive">Distinctive Features</label>
+                            <input type="text" id="charDistinctive"
+                                placeholder="e.g. sharp jawline, beauty mark above lip, prominent brow...">
+                        </div>
+                        <div class="char-field char-field--full">
+                            <label for="charVibe">Personality Vibe</label>
+                            <input type="text" id="charVibe"
+                                placeholder="e.g. fierce and confident, soft and ethereal, mysterious and brooding...">
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Reference Image -->

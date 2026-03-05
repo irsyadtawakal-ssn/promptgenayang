@@ -93,7 +93,7 @@ const clearAllStyles = document.getElementById('clearAllStyles');
 const MAX_IMAGES = 5;
 let imageDataList = []; // [{ base64, mimeType, previewUrl }]
 let analysisResults = []; // [{ analysis object }]
-let currentMode = 'generate'; // 'generate' | 'refine'
+let currentMode = 'generate'; // 'generate' | 'refine' | 'character'
 let lastGeneratedPrompts = []; // Store last results for regeneration context
 
 // ========================================
@@ -162,20 +162,31 @@ modeTabs.forEach(tab => {
 
 function updateModeUI() {
     const referenceSection = document.querySelector('.reference-section');
+    const ideaSection = document.getElementById('ideaSection');
+    const characterSection = document.getElementById('characterSection');
+    const styleSection = document.querySelector('.input-card .section:has(.style-grid)');
 
-    if (currentMode === 'refine') {
+    if (currentMode === 'character') {
+        if (ideaSection) ideaSection.style.display = 'none';
+        if (characterSection) characterSection.style.display = 'block';
+        if (referenceSection) referenceSection.style.display = 'none';
+        if (styleSection) styleSection.style.display = 'none';
+        btnText.textContent = 'Generate Character Prompt';
+    } else if (currentMode === 'refine') {
+        if (ideaSection) ideaSection.style.display = 'block';
+        if (characterSection) characterSection.style.display = 'none';
+        if (styleSection) styleSection.style.display = 'block';
         inputLabel.textContent = 'Paste your prompt to refine';
         ideaInput.placeholder = 'A girl standing in a flower field at sunset, wearing a white dress...';
         btnText.textContent = 'Refine Prompt';
-
-        // Hide reference image section in refine mode
         if (referenceSection) referenceSection.style.display = 'none';
     } else {
+        if (ideaSection) ideaSection.style.display = 'block';
+        if (characterSection) characterSection.style.display = 'none';
+        if (styleSection) styleSection.style.display = 'block';
         inputLabel.textContent = 'Describe your idea';
         ideaInput.placeholder = 'A model wearing a red silk dress in a garden at golden hour...';
         btnText.textContent = 'Generate Prompts';
-
-        // Show reference image section in generate mode
         if (referenceSection) referenceSection.style.display = '';
     }
 }
@@ -588,7 +599,7 @@ async function refinePrompts() {
 // Regenerate Single Prompt
 // ========================================
 
-async function regeneratePrompt(button, styleKey, originalIdea, isRefine) {
+async function regeneratePrompt(button, styleKey, originalIdea, isRefine, isCharacter = false) {
     const card = button.closest('.prompt-card');
     const promptText = card.querySelector('.prompt-text');
     const regenBtn = button;
@@ -597,13 +608,23 @@ async function regeneratePrompt(button, styleKey, originalIdea, isRefine) {
     regenBtn.disabled = true;
     regenBtn.textContent = '⏳';
     promptText.style.opacity = '0.4';
-    promptText.textContent = isRefine ? 'Refining...' : 'Regenerating...';
+    promptText.textContent = isCharacter ? 'Regenerating character...' : isRefine ? 'Refining...' : 'Regenerating...';
 
     try {
         const gemini = new GeminiAPI();
         let newText;
 
-        if (isRefine) {
+        if (isCharacter) {
+            // Use same path as first generation for consistency
+            const characterData = getCharacterData();
+            const result = await gemini.generateCharacterPrompt(characterData, [styleKey]);
+            const styleResult = result[styleKey];
+            const displayText = styleResult.parsed
+                ? JSON.stringify(styleResult.parsed, null, 2)
+                : (styleResult.raw || 'No output');
+            const rawJSON = styleResult.raw || displayText;
+            card.outerHTML = createCharacterCardHTML(STYLE_LABELS[styleKey], displayText, rawJSON, styleKey, originalIdea);
+        } else if (isRefine) {
             const result = await gemini.refinePrompt(originalIdea, [styleKey]);
             newText = result[styleKey];
         } else {
@@ -613,7 +634,7 @@ async function regeneratePrompt(button, styleKey, originalIdea, isRefine) {
         }
 
         // Update card content
-        card.outerHTML = createPromptCardHTML(STYLE_LABELS[styleKey], newText, isRefine, styleKey, originalIdea);
+        card.outerHTML = createPromptCardHTML(STYLE_LABELS[styleKey], newText, isRefine, styleKey, originalIdea, isCharacter);
         showToast('Prompt regenerated!', 'success', 2000);
     } catch (error) {
         promptText.textContent = `Error: ${error.message}`;
@@ -622,6 +643,134 @@ async function regeneratePrompt(button, styleKey, originalIdea, isRefine) {
         regenBtn.textContent = '🔄';
         showToast('Regeneration failed', 'error');
     }
+}
+
+// ========================================
+// Character Data & Generation
+// ========================================
+
+function getCharacterData() {
+    return {
+        gender: document.getElementById('charGender')?.value || '',
+        ethnicity: document.getElementById('charEthnicity')?.value || '',
+        age: document.getElementById('charAge')?.value || '',
+        hair: document.getElementById('charHair')?.value || '',
+        eyes: document.getElementById('charEyes')?.value || '',
+        build: document.getElementById('charBuild')?.value || '',
+        skinTone: document.getElementById('charSkinTone')?.value || '',
+        distinctive: document.getElementById('charDistinctive')?.value || '',
+        vibe: document.getElementById('charVibe')?.value || ''
+    };
+}
+
+function hasAnyCharacterData(data) {
+    return Object.values(data).some(v => v && v.trim().length > 0);
+}
+
+function characterDataToSummary(data) {
+    const parts = [];
+    if (data.gender) parts.push(data.gender);
+    if (data.ethnicity) parts.push(data.ethnicity);
+    if (data.age) parts.push(`age ${data.age}`);
+    if (data.hair) parts.push(`hair: ${data.hair}`);
+    if (data.eyes) parts.push(`eyes: ${data.eyes}`);
+    if (data.build) parts.push(`build: ${data.build}`);
+    if (data.skinTone) parts.push(`skin: ${data.skinTone}`);
+    if (data.distinctive) parts.push(data.distinctive);
+    if (data.vibe) parts.push(data.vibe);
+    return parts.join(', ');
+}
+
+async function generateCharacterPrompts() {
+    const characterData = getCharacterData();
+
+    if (!hasAnyCharacterData(characterData)) {
+        showToast('Fill in at least one character field!', 'warning');
+        return;
+    }
+
+    // Character mode always uses 'maximum' as the base fidelity style
+    const selectedStyles = ['maximum'];
+
+    // Show loading state
+    generateBtn.disabled = true;
+    btnText.textContent = 'Forging Character...';
+
+    // Clear previous output
+    outputContainer.innerHTML = '';
+    outputSection.classList.add('visible');
+
+    // Show loading skeleton cards
+    selectedStyles.forEach(style => {
+        const loadingCard = createLoadingCard(STYLE_LABELS[style], false);
+        outputContainer.appendChild(loadingCard);
+    });
+
+    // Scroll to output
+    outputSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    const gemini = new GeminiAPI();
+    const generatedResults = [];
+    const characterSummary = characterDataToSummary(characterData);
+
+    for (let i = 0; i < selectedStyles.length; i++) {
+        const style = selectedStyles[i];
+
+        try {
+            const result = await gemini.generateCharacterPrompt(characterData, [style]);
+            const styleResult = result[style];
+            // Show pretty-printed JSON if available, else raw text
+            const displayText = styleResult.parsed
+                ? JSON.stringify(styleResult.parsed, null, 2)
+                : (styleResult.raw || 'No output');
+            const rawJSON = styleResult.raw || displayText;
+            generatedResults.push({ style, label: STYLE_LABELS[style], text: displayText, idea: characterSummary, isRefine: false, isCharacter: true });
+
+            const cards = outputContainer.querySelectorAll('.prompt-card');
+            cards[i].outerHTML = createCharacterCardHTML(STYLE_LABELS[style], displayText, rawJSON, style, characterSummary);
+        } catch (error) {
+            const errorText = `Error: ${error.message}`;
+            generatedResults.push({ style, label: STYLE_LABELS[style], text: errorText, idea: characterSummary, isRefine: false, isCharacter: true });
+
+            const cards = outputContainer.querySelectorAll('.prompt-card');
+            cards[i].outerHTML = createCharacterCardHTML(STYLE_LABELS[style], errorText, errorText, style, characterSummary);
+        }
+    }
+
+    // Save to history
+    saveToHistory(generatedResults);
+
+    generateBtn.disabled = false;
+    btnText.textContent = 'Generate Character Prompt';
+    showToast(`${selectedStyles.length} character DNA generated!`, 'success');
+}
+
+// ========================================
+// Character Card HTML (special display)
+// ========================================
+
+function createCharacterCardHTML(styleLabel, displayText, rawJSON, styleKey, originalIdea) {
+    const safeIdea = escapeHTML(originalIdea);
+    const safeStyle = escapeHTML(styleKey);
+    const safeRaw = escapeHTML(rawJSON);
+    const lineCount = displayText.split('\n').length;
+
+    return `
+        <div class="prompt-card character" data-style="${safeStyle}" data-idea="${safeIdea}" data-refine="false" data-character="true" data-raw="${safeRaw}">
+            <div class="prompt-card-header">
+                <div class="prompt-style-wrapper">
+                    <span class="prompt-style-tag">${escapeHTML(styleLabel)}</span>
+                    <span class="character-badge">CHARACTER DNA</span>
+                </div>
+                <div class="prompt-meta">
+                    <span class="word-count">${lineCount} lines</span>
+                    <button class="regen-btn" title="Regenerate">🔄</button>
+                    <button class="copy-btn copy-json-btn">📋 Copy JSON</button>
+                </div>
+            </div>
+            <pre class="prompt-text character-dna-display">${escapeHTML(displayText)}</pre>
+        </div>
+    `;
 }
 
 // ========================================
@@ -650,15 +799,22 @@ function createLoadingCard(styleLabel, isRefine = false) {
     return card;
 }
 
-function createPromptCardHTML(styleLabel, promptText, isRefine = false, styleKey = '', originalIdea = '') {
+function createPromptCardHTML(styleLabel, promptText, isRefine = false, styleKey = '', originalIdea = '', isCharacter = false) {
     const wordCount = promptText.split(/\s+/).length;
-    const badge = isRefine ? '<span class="refine-badge">REFINED</span>' : '';
+    let badge = '';
+    if (isCharacter) badge = '<span class="character-badge">CHARACTER</span>';
+    else if (isRefine) badge = '<span class="refine-badge">REFINED</span>';
+
     const safeIdea = escapeHTML(originalIdea);
     const safeText = escapeHTML(promptText);
     const safeStyleKey = escapeHTML(styleKey);
 
+    let cardClass = 'prompt-card';
+    if (isCharacter) cardClass += ' character';
+    else if (isRefine) cardClass += ' refined';
+
     return `
-        <div class="prompt-card${isRefine ? ' refined' : ''}" data-style="${safeStyleKey}" data-idea="${safeIdea}" data-refine="${isRefine}">
+        <div class="${cardClass}" data-style="${safeStyleKey}" data-idea="${safeIdea}" data-refine="${isRefine}" data-character="${isCharacter}">
             <div class="prompt-card-header">
                 <div class="prompt-style-wrapper">
                     <span class="prompt-style-tag">${escapeHTML(styleLabel)}</span>
@@ -679,6 +835,9 @@ function createPromptCardHTML(styleLabel, promptText, isRefine = false, styleKey
 // Copy Functions
 // ========================================
 
+// Generate Grid button
+document.getElementById('generateGridBtn')?.addEventListener('click', generateCharacterGrid);
+
 // Delegated event listeners for prompt cards (no inline onclick)
 document.addEventListener('click', (e) => {
     const copyBtn = e.target.closest('.prompt-card .copy-btn');
@@ -686,13 +845,18 @@ document.addEventListener('click', (e) => {
 
     if (copyBtn) {
         const card = copyBtn.closest('.prompt-card');
-        const text = card.querySelector('.prompt-text').textContent;
+        const isCharacter = card.dataset.character === 'true';
+        // For character cards, copy the raw JSON; for others copy displayed text
+        const text = isCharacter && card.dataset.raw
+            ? card.dataset.raw
+            : card.querySelector('.prompt-text').textContent;
         navigator.clipboard.writeText(text).then(() => {
             copyBtn.textContent = '✅ Copied!';
             copyBtn.classList.add('copied');
-            showToast('Prompt copied to clipboard', 'success', 1500);
+            const msg = isCharacter ? 'DNA JSON copied!' : 'Prompt copied to clipboard';
+            showToast(msg, 'success', 1500);
             setTimeout(() => {
-                copyBtn.textContent = '📋 Copy';
+                copyBtn.textContent = isCharacter ? '📋 Copy JSON' : '📋 Copy';
                 copyBtn.classList.remove('copied');
             }, 2000);
         });
@@ -703,7 +867,8 @@ document.addEventListener('click', (e) => {
         const styleKey = card.dataset.style;
         const originalIdea = card.dataset.idea;
         const isRefine = card.dataset.refine === 'true';
-        regeneratePrompt(regenBtn, styleKey, originalIdea, isRefine);
+        const isCharacter = card.dataset.character === 'true';
+        regeneratePrompt(regenBtn, styleKey, originalIdea, isRefine, isCharacter);
     }
 
     // History copy button
@@ -821,7 +986,8 @@ function renderHistory() {
     historySection.style.display = 'block';
     historyContainer.innerHTML = history.map(entry => {
         const time = new Date(entry.timestamp).toLocaleString();
-        const modeIcon = entry.mode === 'refine' ? '✏️' : '⚡';
+        const modeIcon = entry.mode === 'refine' ? '✏️' : entry.mode === 'character' ? '🧬' : '⚡';
+        const modeLabel = entry.mode === 'refine' ? 'Refined' : entry.mode === 'character' ? 'Character' : 'Generated';
         const promptsHTML = entry.prompts.map(p => `
             <div class="history-prompt">
                 <span class="history-prompt-style">${escapeHTML(p.label)}</span>
@@ -833,7 +999,7 @@ function renderHistory() {
         return `
             <div class="history-card">
                 <div class="history-card-header">
-                    <span class="history-mode">${modeIcon} ${entry.mode === 'refine' ? 'Refined' : 'Generated'}</span>
+                    <span class="history-mode">${modeIcon} ${escapeHTML(modeLabel)}</span>
                     <span class="history-time">${escapeHTML(time)}</span>
                 </div>
                 <p class="history-idea">"${escapeHTML(entry.idea.substring(0, 100))}${entry.idea.length > 100 ? '...' : ''}"</p>
@@ -859,6 +1025,8 @@ function clearHistory() {
 generateBtn.addEventListener('click', () => {
     if (currentMode === 'refine') {
         refinePrompts();
+    } else if (currentMode === 'character') {
+        generateCharacterPrompts();
     } else {
         generatePrompts();
     }
@@ -872,6 +1040,8 @@ ideaInput.addEventListener('keydown', (e) => {
     if (e.ctrlKey && e.key === 'Enter') {
         if (currentMode === 'refine') {
             refinePrompts();
+        } else if (currentMode === 'character') {
+            generateCharacterPrompts();
         } else {
             generatePrompts();
         }

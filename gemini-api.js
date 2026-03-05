@@ -145,6 +145,130 @@ class GeminiAPI {
     }
 
     // ========================================
+    // Character Prompt Generation
+    // ========================================
+
+    async generateCharacterPrompt(characterData, styles) {
+        const results = {};
+
+        for (const style of styles) {
+            const prompt = this.buildCharacterUserPrompt(characterData, style);
+
+            try {
+                const rawText = await this.callAPIWithRetry('/api/character', prompt);
+
+                // Parse JSON from CharacterForge
+                let parsed = null;
+                try {
+                    let cleaned = rawText.trim();
+                    // Strip markdown fences if present
+                    if (cleaned.startsWith('```')) {
+                        cleaned = cleaned.replace(/```json?\n?/g, '').replace(/```/g, '').trim();
+                    }
+                    parsed = JSON.parse(cleaned);
+                } catch (e) {
+                    // If JSON parsing fails, return raw text
+                    parsed = null;
+                }
+
+                results[style] = {
+                    raw: rawText,
+                    parsed: parsed,
+                    display: parsed ? this.formatCharacterDNAForDisplay(parsed) : rawText
+                };
+            } catch (error) {
+                results[style] = {
+                    raw: `Error: ${this.friendlyError(error.message)}`,
+                    parsed: null,
+                    display: `Error: ${this.friendlyError(error.message)}`
+                };
+            }
+
+            if (styles.length > 1) {
+                await this.delay(500);
+            }
+        }
+
+        return results;
+    }
+
+    formatCharacterDNAForDisplay(json) {
+        if (!json) return '';
+        const lines = [];
+
+        const dna = json.character_soul_dna || {};
+        const scene = json.scene_environment || {};
+        const story = json.atmospheric_storytelling || {};
+        const polish = json.cinematic_polish || {};
+        const wardrobe = json.wardrobe || {};
+        const prod = json.production_directive || {};
+
+        if (dna.identity) lines.push(`👤 ${dna.identity}`);
+        if (dna.vibe) lines.push(`✨ Vibe: ${dna.vibe}`);
+        if (dna.emotional_depth) {
+            const ed = dna.emotional_depth;
+            if (ed.eye_gaze) lines.push(`👁️ Gaze: ${ed.eye_gaze}`);
+            if (ed.mouth) lines.push(`👄 Expression: ${ed.mouth}`);
+            if (ed.soul_marker) lines.push(`💭 "${ed.soul_marker}"`);
+        }
+        if (dna.physical_anchor) {
+            const pa = dna.physical_anchor;
+            if (pa.hair) lines.push(`💇 Hair: ${pa.hair}`);
+            if (pa.build) lines.push(`🏃 Build: ${pa.build}`);
+            if (pa.distinctive) lines.push(`⭐ Distinctive: ${pa.distinctive}`);
+        }
+        if (dna.human_imperfections) {
+            const hi = dna.human_imperfections;
+            if (hi.skin) lines.push(`🫧 Skin: ${hi.skin}`);
+            if (hi.eyes) lines.push(`🔍 Eyes: ${hi.eyes}`);
+            if (hi.asymmetry) lines.push(`↔️ Asymmetry: ${hi.asymmetry}`);
+        }
+        if (scene.background) lines.push(`🤍 Background: ${scene.background}`);
+        if (scene.lighting) lines.push(`💡 Lighting: ${scene.lighting}`);
+        if (wardrobe.outfit) lines.push(`👗 Outfit: ${wardrobe.outfit}`);
+        if (wardrobe.material_texture) lines.push(`🧵 Fabric: ${wardrobe.material_texture}`);
+        if (story.pose) lines.push(`🎭 Pose: ${story.pose}`);
+        if (story.framing) lines.push(`📷 Framing: ${story.framing}`);
+        if (story.optics) {
+            const o = story.optics;
+            lines.push(`🔭 Lens: ${o.lens || ''} ${o.f_stop || ''} — ${o.focus || ''}`);
+        }
+        if (polish.film_stock) lines.push(`🎞️ Film: ${polish.film_stock} · ${polish.color_science || ''}`);
+        if (prod.fidelity_level) lines.push(`⚙️ Fidelity: ${prod.fidelity_level} · ${prod.output_resolution || ''}`);
+
+        return lines.join('\n');
+    }
+
+    buildCharacterUserPrompt(characterData, style) {
+        let prompt = `Generate a ${style.toUpperCase()} style Nano-Banana character DNA for this character:\n\n`;
+
+        const fields = [
+            { label: 'Gender', value: characterData.gender },
+            { label: 'Ethnicity / Heritage', value: characterData.ethnicity },
+            { label: 'Age', value: characterData.age },
+            { label: 'Hair', value: characterData.hair },
+            { label: 'Eyes', value: characterData.eyes },
+            { label: 'Body Build', value: characterData.build },
+            { label: 'Skin Tone', value: characterData.skinTone },
+            { label: 'Distinctive Features', value: characterData.distinctive },
+            { label: 'Personality Vibe', value: characterData.vibe },
+        ];
+
+        fields.forEach(f => {
+            if (f.value && f.value.trim()) {
+                prompt += `${f.label}: ${f.value.trim()}\n`;
+            }
+        });
+
+        prompt += `\nStyle: ${style}\n`;
+        prompt += `\nBackground: PURE WHITE STUDIO (mandatory, do not change)\n`;
+        prompt += `\nGenerate the complete Nano-Banana DNA JSON for this character. Fill all fields intelligently. Output only valid JSON, no other text.`;
+        return prompt;
+    }
+
+
+
+    // ========================================
     // Shared API Call Logic (Proxy Only)
     // ========================================
 
