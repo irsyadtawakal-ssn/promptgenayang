@@ -80,12 +80,12 @@ Your task: Given character attributes from the user, generate a complete Nano-Ba
     "neural_fluid_dynamics": "Enabled for realistic eye moisture and skin sheen"
   },
   "atmospheric_storytelling": {
-    "lighting": "[GOLDEN_HOUR / SOFT_STUDIO_BEAUTY / DRAMATIC_SIDE_LIGHT / NEON_NOIR — match vibe]",
+    "background": "Pure white seamless studio backdrop — clean identity isolation",
+    "lighting": "[SOFT_STUDIO_BEAUTY / DRAMATIC_SIDE_LIGHT — pick one that flatters the character]",
     "optics": {
       "lens": "[85mm for portrait / 50mm for MCU / 35mm for full body]",
       "f_stop": "[f/1.4 shallow / f/2.0 medium / f/5.6 full body]",
-      "focus": "Pin-sharp focus on the iris of the eye",
-      "bokeh_shape": "Anamorphic oval"
+      "focus": "Pin-sharp focus on the iris of the eye"
     }
   },
   "cinematic_polish": {
@@ -103,7 +103,7 @@ Your task: Given character attributes from the user, generate a complete Nano-Ba
 }
 
 ## CRITICAL RULES:
-1. Background MUST ALWAYS be PURE WHITE STUDIO — enforce this in lighting context
+1. Background MUST ALWAYS be PURE WHITE SEAMLESS STUDIO — this is a character identity reference, not a scene
 2. Fill all placeholders based on user character attributes
 3. If user leaves fields blank, invent logical defaults that match the vibe
 4. Output ONLY valid JSON — NO markdown, NO explanations, NO extra text
