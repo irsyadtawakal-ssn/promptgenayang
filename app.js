@@ -620,7 +620,7 @@ async function regeneratePrompt(button, styleKey, originalIdea, isRefine, isChar
             const result = await gemini.generateCharacterPrompt(characterData, [styleKey]);
             const styleResult = result[styleKey];
             const displayText = styleResult.parsed
-                ? JSON.stringify(styleResult.parsed, null, 2)
+                ? "🎯 FORMATTED OUTPUT:\n" + styleResult.display + "\n\n📦 JSON DATA:\n" + JSON.stringify(styleResult.parsed, null, 2)
                 : (styleResult.raw || 'No output');
             const rawJSON = styleResult.raw || displayText;
             card.outerHTML = createCharacterCardHTML(STYLE_LABELS[styleKey], displayText, rawJSON, styleKey, originalIdea);
@@ -719,9 +719,9 @@ async function generateCharacterPrompts() {
         try {
             const result = await gemini.generateCharacterPrompt(characterData, [style]);
             const styleResult = result[style];
-            // Show pretty-printed JSON if available, else raw text
+            // Show formatted display and JSON if available, else raw text
             const displayText = styleResult.parsed
-                ? JSON.stringify(styleResult.parsed, null, 2)
+                ? "🎯 FORMATTED OUTPUT:\n" + styleResult.display + "\n\n📦 JSON DATA:\n" + JSON.stringify(styleResult.parsed, null, 2)
                 : (styleResult.raw || 'No output');
             const rawJSON = styleResult.raw || displayText;
             generatedResults.push({ style, label: STYLE_LABELS[style], text: displayText, idea: characterSummary, isRefine: false, isCharacter: true });

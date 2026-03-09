@@ -203,6 +203,50 @@ class GeminiAPI {
         const wardrobe = json.wardrobe || {};
         const prod = json.production_directive || {};
 
+        // Build continuous prompt
+        const promptParts = [];
+        if (dna.identity) promptParts.push(dna.identity);
+        if (dna.physical_anchor) {
+            const pa = dna.physical_anchor;
+            if (pa.hair) promptParts.push(pa.hair);
+            if (pa.build) promptParts.push(pa.build);
+            if (pa.distinctive) promptParts.push(pa.distinctive);
+        }
+        if (wardrobe.outfit) promptParts.push(`wearing ${wardrobe.outfit}`);
+        if (wardrobe.material_texture) promptParts.push(wardrobe.material_texture);
+        if (dna.vibe) promptParts.push(`vibe: ${dna.vibe}`);
+        if (dna.emotional_depth) {
+            const ed = dna.emotional_depth;
+            if (ed.eye_gaze) promptParts.push(`gaze: ${ed.eye_gaze}`);
+            if (ed.mouth) promptParts.push(`expression: ${ed.mouth}`);
+        }
+        if (dna.human_imperfections) {
+            const hi = dna.human_imperfections;
+            if (hi.skin) promptParts.push(`skin: ${hi.skin}`);
+            if (hi.eyes) promptParts.push(`eyes: ${hi.eyes}`);
+            if (hi.asymmetry) promptParts.push(hi.asymmetry);
+        }
+        if (story.pose) promptParts.push(story.pose);
+        if (scene.background) promptParts.push(`background: ${scene.background}`);
+        if (scene.lighting) promptParts.push(`lighting: ${scene.lighting}`);
+
+        if (story.framing) promptParts.push(story.framing);
+        if (story.optics) {
+            const o = story.optics;
+            promptParts.push(`shot on ${o.lens || '50mm'} ${o.f_stop || 'f/2.0'}, ${o.focus || 'sharp focus'}`);
+        }
+
+        if (polish.film_stock) promptParts.push(polish.film_stock);
+        if (polish.color_science) promptParts.push(polish.color_science);
+        if (prod.fidelity_level) promptParts.push(prod.fidelity_level);
+        if (prod.output_resolution) promptParts.push(prod.output_resolution);
+
+        const continuousPrompt = promptParts.filter(p => p && p.trim()).join(", ");
+
+        // Append to lines
+        lines.push(`📝 READY PROMPT:\n${continuousPrompt}\n`);
+        lines.push(`--- STRUCTURED DETAILS ---`);
+
         if (dna.identity) lines.push(`👤 ${dna.identity}`);
         if (dna.vibe) lines.push(`✨ Vibe: ${dna.vibe}`);
         if (dna.emotional_depth) {
