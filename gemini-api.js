@@ -287,6 +287,7 @@ class GeminiAPI {
         let prompt = `Generate a ${style.toUpperCase()} style Nano-Banana character DNA for this character:\n\n`;
 
         const fields = [
+            { label: 'Character Idea / Niche', value: characterData.idea },
             { label: 'Gender', value: characterData.gender },
             { label: 'Ethnicity / Heritage', value: characterData.ethnicity },
             { label: 'Age', value: characterData.age },

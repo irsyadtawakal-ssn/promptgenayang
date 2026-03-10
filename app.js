@@ -651,6 +651,7 @@ async function regeneratePrompt(button, styleKey, originalIdea, isRefine, isChar
 
 function getCharacterData() {
     return {
+        idea: document.getElementById('charIdea')?.value || '',
         gender: document.getElementById('charGender')?.value || '',
         ethnicity: document.getElementById('charEthnicity')?.value || '',
         age: document.getElementById('charAge')?.value || '',
@@ -669,6 +670,7 @@ function hasAnyCharacterData(data) {
 
 function characterDataToSummary(data) {
     const parts = [];
+    if (data.idea) parts.push(`Idea: ${data.idea}`);
     if (data.gender) parts.push(data.gender);
     if (data.ethnicity) parts.push(data.ethnicity);
     if (data.age) parts.push(`age ${data.age}`);
