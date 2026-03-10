@@ -57,7 +57,8 @@ Your task is to act as the "Mix and Match Master". Based on the user's requested
   "character_dna_anchor": {
     "identity_name": "[Character Name] (Base Version)",
     "demographics": "[Gender, Age, Ethnicity with subtle heritage markers - tailored to appeal to the target market]",
-    "aesthetic_vibe": "[e.g., Trendy Social Media Influencer, Aspirational, High-End Beauty Portrait, etc. - matching the niche]"
+    "aesthetic_vibe": "[e.g., Trendy Social Media Influencer, Aspirational, High-End Beauty Portrait, etc. - matching the niche]",
+    "accessories": "None (Strictly no jewelry, no glasses, no hats, no accessories of any kind)"
   },
   "composition_and_pose": {
     "framing": "Medium Shot (Waist-up)",
@@ -113,8 +114,9 @@ Your task is to act as the "Mix and Match Master". Based on the user's requested
 3. Framing MUST always be Medium Shot (Waist-up).
 4. Fill all placeholders [...] intelligently based on the persona designed for the audience. If any field is empty, invent a logical feature that maximizes the selling potential.
 5. Create a character that is relatable (with subtle imperfections) but aspirational.
-6. Output ONLY valid JSON — NO markdown, NO explanations, NO extra text.
-7. The JSON must be parseable.`;
+6. NO ACCESSORIES ALLOWED (Strictly no jewelry, glasses, hats, bands, or any other accessories).
+7. Output ONLY valid JSON — NO markdown, NO explanations, NO extra text.
+8. The JSON must be parseable.`;
 
 
 export default async function handler(req, res) {
