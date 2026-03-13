@@ -18,6 +18,49 @@ function escapeHTML(str) {
     return div.innerHTML;
 }
 
+// ========================================
+// BYOK: API Key Management
+// ========================================
+
+const API_KEY_STORAGE_KEY = 'promptgen_gemini_api_key';
+
+function getApiKey() {
+    return localStorage.getItem(API_KEY_STORAGE_KEY) || null;
+}
+
+function saveApiKey(key) {
+    localStorage.setItem(API_KEY_STORAGE_KEY, key);
+}
+
+function getKeyPreview(key) {
+    return key ? key.substring(0, 8) + '...' : '';
+}
+
+function expandApiKeySection() {
+    document.getElementById('apiKeyExpanded').style.display = '';
+    document.getElementById('apiKeyCompact').style.display = 'none';
+    document.getElementById('apiKeyInput').focus();
+}
+
+function collapseApiKeySection() {
+    document.getElementById('apiKeyExpanded').style.display = 'none';
+    const compact = document.getElementById('apiKeyCompact');
+    compact.style.display = 'flex';
+    compact.style.alignItems = 'center';
+}
+
+function checkApiKey() {
+    const key = getApiKey();
+    const generateBtn = document.getElementById('generateBtn');
+    if (key) {
+        collapseApiKeySection();
+        generateBtn.disabled = false;
+    } else {
+        expandApiKeySection();
+        generateBtn.disabled = true;
+    }
+}
+
 // Style labels for display
 const STYLE_LABELS = {
     maximum: '🔴 Maximum',
@@ -357,6 +400,8 @@ function renderImageGrid() {
 async function analyzeImage(index) {
     const imgData = imageDataList[index];
     if (!imgData) return;
+    const apiKey = getApiKey();
+    if (!apiKey) return;
 
     // Show loading
     if (analysisResult) {
@@ -371,7 +416,7 @@ async function analyzeImage(index) {
     }
 
     try {
-        const gemini = new GeminiAPI();
+        const gemini = new GeminiAPI(apiKey);
         const analysis = await gemini.analyzeImage(imgData.base64, imgData.mimeType);
         analysisResults[index] = analysis;
         updateAnalysisDisplay();
@@ -432,6 +477,13 @@ function updateAnalysisDisplay() {
 // ========================================
 
 async function generatePrompts() {
+    const apiKey = getApiKey();
+    if (!apiKey) {
+        showToast('Tambahkan API key Gemini dulu!', 'warning');
+        expandApiKeySection();
+        return;
+    }
+
     const idea = ideaInput.value.trim();
 
     if (!idea) {
@@ -491,7 +543,7 @@ async function generatePrompts() {
     outputSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
     // Initialize Gemini API
-    const gemini = new GeminiAPI();
+    const gemini = new GeminiAPI(apiKey);
 
     // Generate prompts for each style (pass combined analysis if available)
     const generatedResults = [];
@@ -529,6 +581,13 @@ async function generatePrompts() {
 // ========================================
 
 async function refinePrompts() {
+    const apiKey = getApiKey();
+    if (!apiKey) {
+        showToast('Tambahkan API key Gemini dulu!', 'warning');
+        expandApiKeySection();
+        return;
+    }
+
     const rawPrompt = ideaInput.value.trim();
 
     if (!rawPrompt) {
@@ -562,7 +621,7 @@ async function refinePrompts() {
     outputSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
     // Initialize Gemini API
-    const gemini = new GeminiAPI();
+    const gemini = new GeminiAPI(apiKey);
 
     // Refine prompt for each style
     const refinedResults = [];
@@ -611,7 +670,7 @@ async function regeneratePrompt(button, styleKey, originalIdea, isRefine, isChar
     promptText.textContent = isCharacter ? 'Regenerating character...' : isRefine ? 'Refining...' : 'Regenerating...';
 
     try {
-        const gemini = new GeminiAPI();
+        const gemini = new GeminiAPI(getApiKey());
         let newText;
 
         if (isCharacter) {
@@ -684,6 +743,13 @@ function characterDataToSummary(data) {
 }
 
 async function generateCharacterPrompts() {
+    const apiKey = getApiKey();
+    if (!apiKey) {
+        showToast('Tambahkan API key Gemini dulu!', 'warning');
+        expandApiKeySection();
+        return;
+    }
+
     const characterData = getCharacterData();
 
     if (!hasAnyCharacterData(characterData)) {
@@ -711,7 +777,7 @@ async function generateCharacterPrompts() {
     // Scroll to output
     outputSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-    const gemini = new GeminiAPI();
+    const gemini = new GeminiAPI(apiKey);
     const generatedResults = [];
     const characterSummary = characterDataToSummary(characterData);
 
@@ -1052,6 +1118,45 @@ ideaInput.addEventListener('keydown', (e) => {
 
 // Load history on startup
 renderHistory();
+
+// ========================================
+// BYOK: API Key Event Listeners
+// ========================================
+
+const apiKeyInput = document.getElementById('apiKeyInput');
+const saveApiKeyBtn = document.getElementById('saveApiKeyBtn');
+const toggleKeyVisibility = document.getElementById('toggleKeyVisibility');
+const changeApiKeyBtn = document.getElementById('changeApiKeyBtn');
+
+apiKeyInput.addEventListener('input', () => {
+    saveApiKeyBtn.disabled = apiKeyInput.value.length < 10;
+});
+
+saveApiKeyBtn.addEventListener('click', () => {
+    const key = apiKeyInput.value.trim();
+    if (!/^AIza[0-9A-Za-z_-]{35}$/.test(key)) {
+        showToast('Format kunci salah — harus dimulai dengan AIza (39 karakter)', 'warning');
+        return;
+    }
+    saveApiKey(key);
+    apiKeyInput.value = '';
+    document.getElementById('apiKeySection').classList.remove('key-error');
+    collapseApiKeySection();
+    document.getElementById('generateBtn').disabled = false;
+    showToast('API key tersimpan! ✅', 'success');
+});
+
+toggleKeyVisibility.addEventListener('click', () => {
+    apiKeyInput.type = apiKeyInput.type === 'password' ? 'text' : 'password';
+});
+
+changeApiKeyBtn.addEventListener('click', () => {
+    expandApiKeySection();
+    apiKeyInput.placeholder = `Current: ${getKeyPreview(getApiKey())}`;
+});
+
+// BYOK: Set initial key state on load
+checkApiKey();
 
 // ========================================
 // API Retry UX Listener

@@ -7,7 +7,8 @@
 // API key AND system prompts are stored securely server-side
 
 class GeminiAPI {
-    constructor() {
+    constructor(apiKey) {
+        this.apiKey = apiKey || '';
         this.maxRetries = 3;
         this.retryDelay = 2000; // 2 seconds
     }
@@ -25,7 +26,8 @@ class GeminiAPI {
             body: JSON.stringify({
                 userPrompt,
                 imageData: base64Data,
-                mimeType
+                mimeType,
+                apiKey: this.apiKey
             })
         });
         const data = await response.json();
@@ -351,7 +353,7 @@ class GeminiAPI {
             response = await fetch(endpoint, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ userPrompt })
+                body: JSON.stringify({ userPrompt, apiKey: this.apiKey })
             });
         } catch (networkError) {
             throw new Error('Network error — check your internet connection');
@@ -379,8 +381,8 @@ class GeminiAPI {
         if (msg.includes('invalid response')) {
             return 'Server sedang bermasalah. Coba lagi nanti 🔧';
         }
-        if (msg.includes('API key')) {
-            return 'Konfigurasi API bermasalah. Hubungi admin 🔑';
+        if (msg.includes('API key') || msg.includes('401') || msg.includes('API_KEY_INVALID')) {
+            return 'API key tidak valid — klik "Change" di bagian atas untuk mengganti key kamu 🔑';
         }
         return msg;
     }

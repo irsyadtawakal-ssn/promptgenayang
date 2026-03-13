@@ -660,6 +660,49 @@ textarea:focus {
     text-decoration: underline;
 }
 
+.api-key-save-btn {
+    padding: 0.625rem 0.875rem;
+    background: var(--accent);
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #000;
+    transition: opacity 150ms;
+}
+
+.api-key-save-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.api-key-status-ok {
+    font-size: 0.8rem;
+    color: #34d399;
+    font-weight: 500;
+    margin-right: 0.75rem;
+}
+
+.api-key-change-btn {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0.25rem 0.6rem;
+    cursor: pointer;
+}
+
+.api-key-change-btn:hover {
+    color: var(--text);
+    border-color: var(--text-secondary);
+}
+
+#apiKeySection.key-error {
+    border-bottom: 1px solid rgba(248, 113, 113, 0.5);
+}
+
 /* ========================================
    Style Selector
    ======================================== */

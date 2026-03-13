@@ -77,13 +77,12 @@ export default async function handler(req, res) {
     // Rate limiting
     if (applyRateLimit(req, res)) return;
 
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-        return res.status(500).json({ error: 'API key not configured' });
-    }
-
     try {
-        const { userPrompt, imageData, mimeType } = req.body;
+        const { userPrompt, imageData, mimeType, apiKey } = req.body;
+
+        if (!apiKey || typeof apiKey !== 'string' || !apiKey.startsWith('AIza')) {
+            return res.status(401).json({ error: 'API key required — add your Gemini API key in the app settings' });
+        }
 
         // Input validation
         if (!userPrompt || typeof userPrompt !== 'string') {

@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls /d/MIT/antigravity/\"PROMPTINGGEN \\(BYOK Version\\)\")",
+      "Bash(ls /d/MIT/antigravity/\"PROMPTINGGEN \\(BYOK Version\\)\"/api)"
+    ]
+  }
+}

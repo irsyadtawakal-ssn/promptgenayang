@@ -78,6 +78,25 @@
 
             <!-- Input Card -->
             <div class="input-card">
+                <!-- BYOK: API Key Section -->
+                <div class="api-key-section" id="apiKeySection">
+                    <div id="apiKeyExpanded">
+                        <label for="apiKeyInput">🔑 Gemini API Key</label>
+                        <div class="api-key-input-wrapper">
+                            <input type="password" id="apiKeyInput" placeholder="AIzaSy..." autocomplete="off" spellcheck="false">
+                            <button class="toggle-key-btn" id="toggleKeyVisibility" type="button">👁</button>
+                            <button class="api-key-save-btn" id="saveApiKeyBtn" type="button" disabled>Save</button>
+                        </div>
+                        <p class="api-hint">
+                            Get your free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>
+                            &nbsp;·&nbsp; Stored locally in your browser only
+                        </p>
+                    </div>
+                    <div id="apiKeyCompact" style="display:none;">
+                        <span class="api-key-status-ok">✅ API Key set</span>
+                        <button class="api-key-change-btn" id="changeApiKeyBtn" type="button">Change</button>
+                    </div>
+                </div>
                 <div class="section" id="ideaSection">
                     <div class="section-label-row">
                         <label class="section-label" id="inputLabel">Describe your idea</label>
