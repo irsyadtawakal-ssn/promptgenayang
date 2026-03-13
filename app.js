@@ -136,7 +136,7 @@ const clearAllStyles = document.getElementById('clearAllStyles');
 const MAX_IMAGES = 5;
 let imageDataList = []; // [{ base64, mimeType, previewUrl }]
 let analysisResults = []; // [{ analysis object }]
-let currentMode = 'generate'; // 'generate' | 'refine' | 'character'
+let currentMode = 'generate'; // 'generate' | 'character'
 let lastGeneratedPrompts = []; // Store last results for regeneration context
 
 // ========================================
@@ -215,14 +215,6 @@ function updateModeUI() {
         if (referenceSection) referenceSection.style.display = 'none';
         if (styleSection) styleSection.style.display = 'none';
         btnText.textContent = 'Generate Character Prompt';
-    } else if (currentMode === 'refine') {
-        if (ideaSection) ideaSection.style.display = 'block';
-        if (characterSection) characterSection.style.display = 'none';
-        if (styleSection) styleSection.style.display = 'block';
-        inputLabel.textContent = 'Paste your prompt to refine';
-        ideaInput.placeholder = 'A girl standing in a flower field at sunset, wearing a white dress...';
-        btnText.textContent = 'Refine Prompt';
-        if (referenceSection) referenceSection.style.display = 'none';
     } else {
         if (ideaSection) ideaSection.style.display = 'block';
         if (characterSection) characterSection.style.display = 'none';
@@ -1091,9 +1083,7 @@ function clearHistory() {
 // ========================================
 
 generateBtn.addEventListener('click', () => {
-    if (currentMode === 'refine') {
-        refinePrompts();
-    } else if (currentMode === 'character') {
+    if (currentMode === 'character') {
         generateCharacterPrompts();
     } else {
         generatePrompts();
@@ -1103,12 +1093,10 @@ copyAllBtn.addEventListener('click', copyAllPrompts);
 exportBtn.addEventListener('click', exportPrompts);
 clearHistoryBtn.addEventListener('click', clearHistory);
 
-// Generate/Refine on Ctrl+Enter
+// Generate on Ctrl+Enter
 ideaInput.addEventListener('keydown', (e) => {
     if (e.ctrlKey && e.key === 'Enter') {
-        if (currentMode === 'refine') {
-            refinePrompts();
-        } else if (currentMode === 'character') {
+        if (currentMode === 'character') {
             generateCharacterPrompts();
         } else {
             generatePrompts();
