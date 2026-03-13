@@ -1,5 +1,5 @@
 {
-  "build": null,
+  "buildCommand": null,
   "outputDirectory": null,
   "rewrites": [
     {
