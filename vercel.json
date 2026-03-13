@@ -20,6 +20,10 @@
           "value": "nosniff"
         },
         {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'self' https://belajarpakai.ai https://www.belajarpakai.ai;"
+        },
+        {
           "key": "X-Frame-Options",
           "value": "ALLOW-FROM https://belajarpakai.ai"
         },
