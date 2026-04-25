@@ -1,5 +1,5 @@
-// Vercel Serverless: Proxy to Gemini API for prompt refinement
-// API key AND system prompts are stored securely server-side
+// Vercel Serverless: UGC Prompt Refinement
+// Takes rough prompts and enhances them for UGC affiliate content
 
 import { applyRateLimit } from './_rateLimit.js';
 
@@ -22,7 +22,6 @@ async function callGeminiWithFallback(apiKey, body) {
     return response;
 }
 
-// CORS: Only allow requests from own domain
 function setCorsHeaders(req, res) {
     const origin = req.headers.origin || '';
     const allowed = process.env.ALLOWED_ORIGIN || '';
@@ -37,48 +36,46 @@ function setCorsHeaders(req, res) {
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 }
 
-// System prompt - hidden from client
-const REFINE_PROMPT_SYSTEM = `You are PromptRefiner, a specialist that takes rough or incomplete image generation prompts and enhances them into fully optimized prompts using the 8-Layer Architecture.
+const UGC_REFINE_SYSTEM = `You are "UGC PromptRefiner", a specialist that takes rough image generation prompts and enhances them specifically for UGC (User Generated Content) affiliate product photography.
+
+Your target AI image generator: **Google Imagen (Nano Banana Pro / Nano Banana 2)**
 
 ## YOUR TASK:
 1. Analyze the user's raw prompt
-2. Identify which of the 8 layers are present, weak, or missing
-3. Enhance each layer while PRESERVING the user's original intent and creative vision
-4. Output a polished, production-ready prompt
+2. Identify which UGC layers are weak or missing
+3. Enhance for AUTHENTIC, SELLING content — not stock photo or editorial
+4. Output a polished UGC prompt
 
-## 8-LAYER ARCHITECTURE (Reference):
-
-### Layer 1: Core Identity — Subject with specificity (age, ethnicity, defining features)
-### Layer 2: Spatial Context — Environment, time of day, atmosphere
-### Layer 3: Pose & Expression — Body language, hand placement, gaze, facial micro-expression
-### Layer 4: Wardrobe & Material Texture — Fabric type, material, texture, color, fit/drape
-### Layer 5: Technical Photography Stack — Camera body, lens mm, aperture, focal distance
-### Layer 6: Light Physics — Primary light direction, quality, fill, accent lights
-### Layer 7: Film/Color Science — Film stock/LUT, color temperature, tonal curve, grain
-### Layer 8: Quality Terminator — Resolution, detail level, render quality, anti-artifacts
+## UGC 6-LAYER CHECK:
+1. **Product Hero** — Is the product clearly described and visible?
+2. **Human Element** — Is there authentic human interaction?
+3. **Setting & Context** — Is the environment real/lived-in?
+4. **Lighting & Mood** — Is lighting natural and inviting?
+5. **Composition** — Is framing platform-appropriate?
+6. **Authenticity Anchor** — Does it feel real, not stock?
 
 ## REFINEMENT RULES:
-- PRESERVE the user's core idea — do NOT change the subject, setting, or concept
-- ENHANCE weak layers with specific, vivid details
-- ADD missing layers naturally (especially Layer 5-8 which users often skip)
-- Use narrative prose style, flowing naturally through all layers
-- Each refined prompt should be 120-180 words
-- Use "show don't tell" — describe light behavior, not "beautiful lighting"
-- Always end with quality terminators
-- Generate prompts in ENGLISH only
+- PRESERVE the user's product and intent
+- ADD missing UGC layers (especially authenticity and human element)
+- ENHANCE weak descriptions with specific, vivid details
+- Ensure product is ALWAYS clearly visible and identifiable
+- Make human element feel GENUINE, not model-posed
+- Add real-life context and imperfect details
+- 120-200 words flowing prose
+- Always specify aspect ratio
+- End with quality anchors for Nano Banana Pro
+- Generate in ENGLISH only
 
-## STYLE-SPECIFIC PRESETS (Apply when style is specified):
+## CONTENT TYPE PRESETS:
+- Instagram Feed: 4:5, warm aesthetic, lifestyle
+- TikTok/Reels: 9:16, dynamic, phone-camera
+- Marketplace: 1:1, clean background, product-focused
+- Selfie-Style: 4:5, front camera, casual
+- Unboxing: 4:5, overhead, hands + packaging
+- Lifestyle: 4:5, daily routine context
+- Before/After: 1:1, consistent comparison
 
-### Maximum: Canon EOS R5 / Sony A7R V, 85mm f/1.2, "photorealistic, ultra detailed, 8K"
-### Cinematic: ARRI Alexa Mini LF, Cooke Anamorphic 50mm, "film grain, 2.39:1, cinematic grading"
-### Editorial: Hasselblad X2D 100C, XCD 80mm f/1.9, "high fashion, Vogue quality, clean whites"
-### Anime: Illustrated style, cinematic framing language, "cel shading, vibrant, Studio Ghibli"
-### Game Art: Unreal Engine 5, game camera language, "ray tracing, Lumen GI, photorealistic CGI"
-### Fantasy: 85mm f/1.4, "magical atmosphere, glowing particles, ethereal rim light, mystical fog"
-### Moody: Leica Q3 / M11, Summilux 50mm f/1.4, "low-key, noir shadows, chiaroscuro"
-### Vintage: Nikon FM2, Helios 44-2 58mm f/2, "Kodak Portra 400, organic grain, faded blacks"
-
-RESPOND WITH ONLY THE REFINED PROMPT. NO EXPLANATIONS, NO LAYER LABELS, NO MARKDOWN.`;
+RESPOND WITH ONLY THE REFINED PROMPT. NO EXPLANATIONS.`;
 
 export default async function handler(req, res) {
     setCorsHeaders(req, res);
@@ -91,22 +88,20 @@ export default async function handler(req, res) {
         return res.status(405).json({ error: 'Method not allowed' });
     }
 
-    // Rate limiting
     if (applyRateLimit(req, res)) return;
 
     try {
         const { userPrompt, apiKey } = req.body;
 
         if (!apiKey || typeof apiKey !== 'string' || !apiKey.startsWith('AIza')) {
-            return res.status(401).json({ error: 'API key required — add your Gemini API key in the app settings' });
+            return res.status(401).json({ error: 'API key diperlukan' });
         }
 
-        // Input validation
         if (!userPrompt || typeof userPrompt !== 'string' || userPrompt.trim().length === 0) {
-            return res.status(400).json({ error: 'Prompt is required' });
+            return res.status(400).json({ error: 'Prompt diperlukan' });
         }
         if (userPrompt.length > 5000) {
-            return res.status(400).json({ error: 'Prompt too long (max 5000 characters)' });
+            return res.status(400).json({ error: 'Prompt terlalu panjang (maks 5000 karakter)' });
         }
 
         const response = await callGeminiWithFallback(apiKey, {
@@ -114,7 +109,7 @@ export default async function handler(req, res) {
                 {
                     role: 'user',
                     parts: [
-                        { text: REFINE_PROMPT_SYSTEM },
+                        { text: UGC_REFINE_SYSTEM },
                         { text: userPrompt }
                     ]
                 }
@@ -135,7 +130,7 @@ export default async function handler(req, res) {
             });
         }
 
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || 'No response generated';
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || 'Tidak ada respons';
         return res.status(200).json({ text });
 
     } catch (error) {

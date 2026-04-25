@@ -1,5 +1,5 @@
-// Vercel Serverless: Proxy to Gemini Vision API for image analysis
-// API key AND system prompts are stored securely server-side
+// Vercel Serverless: Product Image Analysis for UGC Affiliate Content
+// Analyzes uploaded product images for prompt enhancement
 
 import { applyRateLimit } from './_rateLimit.js';
 
@@ -22,7 +22,6 @@ async function callGeminiWithFallback(apiKey, body) {
     return response;
 }
 
-// CORS: Only allow requests from own domain
 function setCorsHeaders(req, res) {
     const origin = req.headers.origin || '';
     const allowed = process.env.ALLOWED_ORIGIN || '';
@@ -37,30 +36,30 @@ function setCorsHeaders(req, res) {
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 }
 
-// System prompt - hidden from client
-const IMAGE_ANALYSIS_SYSTEM = `You are an expert visual analyzer for AI image generation prompts.
+const PRODUCT_ANALYSIS_SYSTEM = `You are an expert product visual analyzer for UGC (User Generated Content) affiliate marketing prompts.
 
-Analyze the uploaded image and return a JSON object with these fields:
+Analyze the uploaded product image and return a JSON object optimized for generating UGC-style product content.
 
 {
-  "category": "one of: clothing, accessory, product, person, environment, food, vehicle, animal, other",
-  "layer": "the matching 8-Layer prompt layer: wardrobe, identity, spatial, pose, photography, lighting, color, quality",
-  "description": "A rich, detailed description optimized for image generation prompts. Include: type, color, material, texture, pattern, fit/shape, notable details. Use vivid, specific language. 30-60 words.",
-  "colors": ["array of 2-4 dominant colors using descriptive names like 'deep burgundy' not just 'red'"],
-  "materials": ["array of 1-3 materials/textures detected"],
-  "keywords": "5-8 comma-separated keywords for prompt enhancement"
+  "product_type": "e.g., skincare serum, wireless earbuds, protein shake, lipstick, kitchen gadget",
+  "brand_visible": true/false,
+  "brand_name": "detected brand name or 'unknown'",
+  "category": "one of: beauty, fashion, food, tech, health, home, baby, pet, other",
+  "packaging": "Detailed description of packaging: shape, color, material, size, label design",
+  "key_features": ["array of 2-4 visible product features or selling points"],
+  "colors": ["array of 2-4 dominant product colors using descriptive names"],
+  "materials": ["array of 1-3 packaging materials/textures"],
+  "suggested_angles": ["array of 3-4 UGC content angles, e.g., 'hand-held close-up', 'flat lay with daily items', 'in-use application', 'unboxing reveal'"],
+  "suggested_settings": ["array of 2-3 ideal UGC settings, e.g., 'bathroom vanity', 'kitchen counter', 'desk setup'"],
+  "prompt_keywords": "8-10 comma-separated keywords for UGC prompt enhancement"
 }
 
-## Category → Layer Mapping:
-- clothing/accessory → "wardrobe" (Layer 4: Wardrobe & Material Texture)
-- person/face → "identity" (Layer 1: Core Identity)
-- environment/landscape/interior → "spatial" (Layer 2: Spatial Context)
-- product/food/vehicle/animal/other → "wardrobe" (incorporate as held item or context)
-
-## Rules:
-- Be EXTREMELY specific about materials and textures (e.g., "brushed cotton twill" not just "cotton")
-- Describe colors with nuance (e.g., "warm honey brown with amber undertones" not just "brown")
-- For clothing: always mention fit, drape, and construction details
+## Analysis Rules:
+- Focus on PRODUCT attributes that matter for UGC content creation
+- Describe packaging with enough detail to recreate in AI image generation
+- Suggest UGC-style content angles (not editorial/studio angles)
+- Settings should be real-life, lived-in environments
+- Colors should be precise (e.g., "soft matte pink" not just "pink")
 - RESPOND WITH ONLY THE JSON. No markdown, no explanation, no code fences.`;
 
 export default async function handler(req, res) {
@@ -74,29 +73,26 @@ export default async function handler(req, res) {
         return res.status(405).json({ error: 'Method not allowed' });
     }
 
-    // Rate limiting
     if (applyRateLimit(req, res)) return;
 
     try {
         const { userPrompt, imageData, mimeType, apiKey } = req.body;
 
         if (!apiKey || typeof apiKey !== 'string' || !apiKey.startsWith('AIza')) {
-            return res.status(401).json({ error: 'API key required — add your Gemini API key in the app settings' });
+            return res.status(401).json({ error: 'API key diperlukan' });
         }
 
-        // Input validation
         if (!userPrompt || typeof userPrompt !== 'string') {
-            return res.status(400).json({ error: 'Prompt is required' });
+            return res.status(400).json({ error: 'Prompt diperlukan' });
         }
         if (!imageData || typeof imageData !== 'string') {
-            return res.status(400).json({ error: 'Image data is required' });
+            return res.status(400).json({ error: 'Data gambar diperlukan' });
         }
         if (!mimeType || !mimeType.startsWith('image/')) {
-            return res.status(400).json({ error: 'Valid image MIME type is required' });
+            return res.status(400).json({ error: 'Tipe MIME gambar yang valid diperlukan' });
         }
-        // Limit image size (~10MB base64)
         if (imageData.length > 14_000_000) {
-            return res.status(400).json({ error: 'Image too large (max 10MB)' });
+            return res.status(400).json({ error: 'Gambar terlalu besar (maks 10MB)' });
         }
 
         const response = await callGeminiWithFallback(apiKey, {
@@ -104,7 +100,7 @@ export default async function handler(req, res) {
                 {
                     role: 'user',
                     parts: [
-                        { text: IMAGE_ANALYSIS_SYSTEM },
+                        { text: PRODUCT_ANALYSIS_SYSTEM },
                         {
                             inlineData: {
                                 mimeType: mimeType,

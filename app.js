@@ -1,1156 +1,667 @@
 // ========================================
-// PromptGen AI - App Logic v6.0
-// Toast, History, Export, Regenerate, Counter
-// Security: XSS prevention, error boundaries
+// PromptGen Buat Ayang - Main App Logic
 // ========================================
 
-// API key AND system prompts are stored securely server-side
-// All calls go through /api/* proxy routes
+document.addEventListener('DOMContentLoaded', () => {
+    // --- Elements ---
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const saveApiKeyBtn = document.getElementById('saveApiKeyBtn');
+    const changeApiKeyBtn = document.getElementById('changeApiKeyBtn');
+    const toggleKeyVisibilityBtn = document.getElementById('toggleKeyVisibility');
+    const apiKeyExpanded = document.getElementById('apiKeyExpanded');
+    const apiKeyCompact = document.getElementById('apiKeyCompact');
 
-// ========================================
-// Security: HTML Escaping (XSS Prevention)
-// ========================================
+    const modeTabs = document.querySelectorAll('.mode-tab');
+    const productSection = document.getElementById('productSection');
+    const creatorSection = document.getElementById('creatorSection');
+    const sceneSection = document.getElementById('sceneSection');
+    const styleSection = document.getElementById('styleSection');
+    const referenceSection = document.getElementById('referenceSection');
 
-function escapeHTML(str) {
-    if (typeof str !== 'string') return '';
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
-}
+    const ideaInput = document.getElementById('ideaInput');
+    const charCounter = document.getElementById('charCounter');
+    const catChips = document.querySelectorAll('.cat-chip');
 
-// ========================================
-// BYOK: API Key Management
-// ========================================
+    const hasReferenceToggle = document.getElementById('hasReference');
+    const imageUploadArea = document.getElementById('imageUploadArea');
+    const uploadBox = document.getElementById('uploadBox');
+    const referenceImageInput = document.getElementById('referenceImage');
+    const imageGrid = document.getElementById('imageGrid');
+    const imageCounter = document.getElementById('imageCounter');
+    const analysisResult = document.getElementById('analysisResult');
+    const analysisContent = document.getElementById('analysisContent');
 
-const API_KEY_STORAGE_KEY = 'promptgen_gemini_api_key';
+    const styleChips = document.querySelectorAll('.style-chip');
+    const selectAllStylesBtn = document.getElementById('selectAllStyles');
+    const clearAllStylesBtn = document.getElementById('clearAllStyles');
 
-function getApiKey() {
-    return localStorage.getItem(API_KEY_STORAGE_KEY) || null;
-}
-
-function saveApiKey(key) {
-    localStorage.setItem(API_KEY_STORAGE_KEY, key);
-}
-
-function getKeyPreview(key) {
-    return key ? key.substring(0, 8) + '...' : '';
-}
-
-function expandApiKeySection() {
-    document.getElementById('apiKeyExpanded').style.display = '';
-    document.getElementById('apiKeyCompact').style.display = 'none';
-    document.getElementById('apiKeyInput').focus();
-}
-
-function collapseApiKeySection() {
-    document.getElementById('apiKeyExpanded').style.display = 'none';
-    const compact = document.getElementById('apiKeyCompact');
-    compact.style.display = 'flex';
-    compact.style.alignItems = 'center';
-}
-
-function checkApiKey() {
-    const key = getApiKey();
     const generateBtn = document.getElementById('generateBtn');
-    if (key) {
-        collapseApiKeySection();
-        generateBtn.disabled = false;
-    } else {
-        expandApiKeySection();
-        generateBtn.disabled = true;
-    }
-}
+    const btnText = document.getElementById('btnText');
+    const outputSection = document.getElementById('outputSection');
+    const outputContainer = document.getElementById('outputContainer');
+    const copyAllBtn = document.getElementById('copyAllBtn');
+    const exportBtn = document.getElementById('exportBtn');
 
-// Style labels for display
-const STYLE_LABELS = {
-    maximum: '🔴 Maximum',
-    cinematic: '🎬 Cinematic',
-    editorial: '📸 Editorial',
-    anime: '🎌 Anime',
-    gameArt: '🎮 Game Art',
-    fantasy: '✨ Fantasy',
-    moody: '🌙 Moody',
-    vintage: '🎞️ Vintage'
-};
+    const historySection = document.getElementById('historySection');
+    const historyContainer = document.getElementById('historyContainer');
+    const clearHistoryBtn = document.getElementById('clearHistoryBtn');
 
-// Category icons for analysis display
-const CATEGORY_ICONS = {
-    clothing: '👗',
-    accessory: '👜',
-    product: '📦',
-    person: '👤',
-    environment: '🏞️',
-    food: '🍽️',
-    vehicle: '🚗',
-    animal: '🐾',
-    other: '🔍'
-};
+    // --- State ---
+    let currentMode = 'product'; // 'product', 'creator', 'scene'
+    let geminiAPI = null;
+    let uploadedImages = [];
+    const maxImages = 5;
+    let currentAnalysis = null;
+    let appHistory = [];
 
-// Layer labels
-const LAYER_LABELS = {
-    wardrobe: 'Layer 4: Wardrobe & Material Texture',
-    identity: 'Layer 1: Core Identity',
-    spatial: 'Layer 2: Spatial Context',
-    pose: 'Layer 3: Pose & Expression',
-    photography: 'Layer 5: Photography Stack',
-    lighting: 'Layer 6: Light Physics',
-    color: 'Layer 7: Color Science',
-    quality: 'Layer 8: Quality Terminator'
-};
+    // --- Init ---
+    initAPIKey();
+    loadHistory();
+    setupEventListeners();
 
-// DOM Elements
-const ideaInput = document.getElementById('ideaInput');
-const inputLabel = document.getElementById('inputLabel');
-const hasReference = document.getElementById('hasReference');
-const generateBtn = document.getElementById('generateBtn');
-const btnText = document.getElementById('btnText');
-const outputSection = document.getElementById('outputSection');
-const outputContainer = document.getElementById('outputContainer');
-const copyAllBtn = document.getElementById('copyAllBtn');
-const exportBtn = document.getElementById('exportBtn');
-const styleChips = document.querySelectorAll('.style-chip');
-const modeTabs = document.querySelectorAll('.mode-tab');
-const charCounter = document.getElementById('charCounter');
-
-// Image upload elements
-const imageUploadArea = document.getElementById('imageUploadArea');
-const uploadBox = document.getElementById('uploadBox');
-const referenceImage = document.getElementById('referenceImage');
-const imageGrid = document.getElementById('imageGrid');
-const imageCounter = document.getElementById('imageCounter');
-
-// Analysis elements
-const analysisResult = document.getElementById('analysisResult');
-const analysisContent = document.getElementById('analysisContent');
-
-// History elements
-const historySection = document.getElementById('historySection');
-const historyContainer = document.getElementById('historyContainer');
-const clearHistoryBtn = document.getElementById('clearHistoryBtn');
-
-// Style action elements
-const selectAllStyles = document.getElementById('selectAllStyles');
-const clearAllStyles = document.getElementById('clearAllStyles');
-
-// State
-const MAX_IMAGES = 5;
-let imageDataList = []; // [{ base64, mimeType, previewUrl }]
-let analysisResults = []; // [{ analysis object }]
-let currentMode = 'generate'; // 'generate' | 'character'
-let lastGeneratedPrompts = []; // Store last results for regeneration context
-
-// ========================================
-// Toast Notification System
-// ========================================
-
-function showToast(message, type = 'info', duration = 3000) {
-    const container = document.getElementById('toastContainer');
-    const toast = document.createElement('div');
-    toast.className = `toast toast-${type}`;
-
-    const icons = {
-        success: '✅',
-        error: '❌',
-        warning: '⚠️',
-        info: 'ℹ️'
-    };
-
-    toast.innerHTML = `
-        <span class="toast-icon">${icons[type] || icons.info}</span>
-        <span class="toast-message">${message}</span>
-    `;
-
-    container.appendChild(toast);
-
-    // Trigger entrance animation
-    requestAnimationFrame(() => toast.classList.add('toast-visible'));
-
-    // Auto remove
-    setTimeout(() => {
-        toast.classList.remove('toast-visible');
-        toast.classList.add('toast-exit');
-        setTimeout(() => toast.remove(), 300);
-    }, duration);
-}
-
-// ========================================
-// Character Counter
-// ========================================
-
-ideaInput.addEventListener('input', () => {
-    const len = ideaInput.value.length;
-    const words = ideaInput.value.trim() ? ideaInput.value.trim().split(/\s+/).length : 0;
-    charCounter.textContent = `${len} chars · ${words} words`;
-});
-
-// ========================================
-// Mode Switching
-// ========================================
-
-modeTabs.forEach(tab => {
-    tab.addEventListener('click', () => {
-        const mode = tab.dataset.mode;
-        if (mode === currentMode) return;
-
-        currentMode = mode;
-
-        // Update active tab
-        modeTabs.forEach(t => t.classList.remove('active'));
-        tab.classList.add('active');
-
-        // Update UI based on mode
-        updateModeUI();
-    });
-});
-
-function updateModeUI() {
-    const referenceSection = document.querySelector('.reference-section');
-    const ideaSection = document.getElementById('ideaSection');
-    const characterSection = document.getElementById('characterSection');
-    const styleSection = document.querySelector('.input-card .section:has(.style-grid)');
-
-    if (currentMode === 'character') {
-        if (ideaSection) ideaSection.style.display = 'none';
-        if (characterSection) characterSection.style.display = 'block';
-        if (referenceSection) referenceSection.style.display = 'none';
-        if (styleSection) styleSection.style.display = 'none';
-        btnText.textContent = 'Generate Character Prompt';
-    } else {
-        if (ideaSection) ideaSection.style.display = 'block';
-        if (characterSection) characterSection.style.display = 'none';
-        if (styleSection) styleSection.style.display = 'block';
-        inputLabel.textContent = 'Describe your idea';
-        ideaInput.placeholder = 'A model wearing a red silk dress in a garden at golden hour...';
-        btnText.textContent = 'Generate Prompts';
-        if (referenceSection) referenceSection.style.display = '';
-    }
-}
-
-// ========================================
-// Style Selection
-// ========================================
-
-styleChips.forEach(chip => {
-    chip.addEventListener('click', (e) => {
-        e.preventDefault();
-        chip.classList.toggle('selected');
-        chip.querySelector('input').checked = chip.classList.contains('selected');
-    });
-});
-
-// Select All / Clear
-selectAllStyles.addEventListener('click', () => {
-    styleChips.forEach(chip => {
-        chip.classList.add('selected');
-        chip.querySelector('input').checked = true;
-    });
-    showToast('All styles selected', 'info', 1500);
-});
-
-clearAllStyles.addEventListener('click', () => {
-    styleChips.forEach(chip => {
-        chip.classList.remove('selected');
-        chip.querySelector('input').checked = false;
-    });
-    showToast('All styles cleared', 'info', 1500);
-});
-
-function getSelectedStyles() {
-    const selected = [];
-    styleChips.forEach(chip => {
-        if (chip.classList.contains('selected')) {
-            selected.push(chip.dataset.style);
+    // --- API Key Management ---
+    function initAPIKey() {
+        const savedKey = localStorage.getItem('promptgen_api_key_v3');
+        if (savedKey) {
+            apiKeyInput.value = savedKey;
+            geminiAPI = new window.GeminiAPI(savedKey);
+            showCompactKey();
         }
-    });
-    return selected;
-}
+        
+        apiKeyInput.addEventListener('input', () => {
+            saveApiKeyBtn.disabled = apiKeyInput.value.trim().length === 0;
+        });
 
-// ========================================
-// Image Upload Handling
-// ========================================
+        saveApiKeyBtn.addEventListener('click', () => {
+            const key = apiKeyInput.value.trim();
+            if (key) {
+                localStorage.setItem('promptgen_api_key_v3', key);
+                geminiAPI = new window.GeminiAPI(key);
+                showCompactKey();
+                showToast('API Key tersimpan!', 'success');
+            }
+        });
 
-hasReference.addEventListener('change', () => {
-    if (imageUploadArea) {
-        imageUploadArea.style.display = hasReference.checked ? 'block' : 'none';
+        changeApiKeyBtn.addEventListener('click', () => {
+            apiKeyExpanded.style.display = 'block';
+            apiKeyCompact.style.display = 'none';
+        });
+
+        toggleKeyVisibilityBtn.addEventListener('click', () => {
+            if (apiKeyInput.type === 'password') {
+                apiKeyInput.type = 'text';
+                toggleKeyVisibilityBtn.textContent = '🙈';
+            } else {
+                apiKeyInput.type = 'password';
+                toggleKeyVisibilityBtn.textContent = '👁';
+            }
+        });
     }
-    if (!hasReference.checked) {
-        clearAllImages();
+
+    function showCompactKey() {
+        apiKeyExpanded.style.display = 'none';
+        apiKeyCompact.style.display = 'flex';
     }
-});
 
-if (uploadBox) {
-    uploadBox.addEventListener('click', () => referenceImage.click());
+    // --- Mode Switching ---
+    function setupEventListeners() {
+        modeTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                modeTabs.forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                currentMode = tab.dataset.mode;
+                
+                productSection.style.display = currentMode === 'product' ? 'block' : 'none';
+                creatorSection.style.display = currentMode === 'creator' ? 'block' : 'none';
+                sceneSection.style.display = currentMode === 'scene' ? 'block' : 'none';
+                
+                styleSection.style.display = currentMode === 'creator' ? 'none' : 'block';
+                referenceSection.style.display = currentMode === 'product' ? 'block' : 'none';
 
-    uploadBox.addEventListener('dragover', (e) => {
-        e.preventDefault();
-        uploadBox.classList.add('dragover');
-    });
+                if(currentMode === 'product') btnText.textContent = 'Buat Prompt Produk';
+                else if(currentMode === 'creator') btnText.textContent = 'Buat Persona Kreator';
+                else if(currentMode === 'scene') btnText.textContent = 'Buat Scene Prompt';
+            });
+        });
 
-    uploadBox.addEventListener('dragleave', () => {
-        uploadBox.classList.remove('dragover');
-    });
+        // Product Input
+        ideaInput.addEventListener('input', () => {
+            charCounter.textContent = \`\${ideaInput.value.length} karakter\`;
+            if (ideaInput.value.length > 5000) charCounter.style.color = 'var(--error)';
+            else charCounter.style.color = 'var(--text-muted)';
+        });
 
-    uploadBox.addEventListener('drop', (e) => {
-        e.preventDefault();
-        uploadBox.classList.remove('dragover');
-        const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
-        handleMultipleImages(files);
-    });
-}
+        catChips.forEach(chip => {
+            chip.addEventListener('click', (e) => {
+                e.preventDefault();
+                catChips.forEach(c => c.classList.remove('selected'));
+                chip.classList.add('selected');
+                chip.querySelector('input').checked = true;
+            });
+        });
 
-if (referenceImage) {
-    referenceImage.addEventListener('change', (e) => {
+        // Styles
+        styleChips.forEach(chip => {
+            chip.addEventListener('click', (e) => {
+                e.preventDefault();
+                const checkbox = chip.querySelector('input');
+                checkbox.checked = !checkbox.checked;
+                if (checkbox.checked) chip.classList.add('selected');
+                else chip.classList.remove('selected');
+            });
+        });
+
+        selectAllStylesBtn.addEventListener('click', () => {
+            styleChips.forEach(chip => {
+                chip.querySelector('input').checked = true;
+                chip.classList.add('selected');
+            });
+        });
+
+        clearAllStylesBtn.addEventListener('click', () => {
+            styleChips.forEach(chip => {
+                chip.querySelector('input').checked = false;
+                chip.classList.remove('selected');
+            });
+        });
+
+        // Reference Toggle
+        hasReferenceToggle.addEventListener('change', () => {
+            imageUploadArea.style.display = hasReferenceToggle.checked ? 'block' : 'none';
+            if (!hasReferenceToggle.checked) {
+                analysisResult.style.display = 'none';
+                currentAnalysis = null;
+            }
+        });
+
+        // Generate
+        generateBtn.addEventListener('click', handleGenerate);
+        
+        // Export & Copy
+        copyAllBtn.addEventListener('click', copyAllOutput);
+        exportBtn.addEventListener('click', exportOutput);
+        clearHistoryBtn.addEventListener('click', () => {
+            if(confirm('Hapus semua riwayat?')) {
+                appHistory = [];
+                saveHistory();
+                renderHistory();
+            }
+        });
+
+        // Image Upload
+        uploadBox.addEventListener('click', () => referenceImageInput.click());
+        referenceImageInput.addEventListener('change', handleFileSelect);
+        
+        // Drag & Drop
+        uploadBox.addEventListener('dragover', (e) => { e.preventDefault(); uploadBox.classList.add('dragover'); });
+        uploadBox.addEventListener('dragleave', () => uploadBox.classList.remove('dragover'));
+        uploadBox.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadBox.classList.remove('dragover');
+            if (e.dataTransfer.files.length) handleFileSelect({ target: { files: e.dataTransfer.files } });
+        });
+        
+        // Retry events
+        window.addEventListener('api-retry', (e) => {
+            showToast(\`Rate limit: Mencoba lagi (\${e.detail.attempt}/\${e.detail.maxRetries})...\`, 'warning');
+        });
+    }
+
+    // --- Image Handling ---
+    async function handleFileSelect(e) {
         const files = Array.from(e.target.files);
-        if (files.length > 0) {
-            handleMultipleImages(files);
+        if (!files.length) return;
+
+        const remainingSlots = maxImages - uploadedImages.length;
+        const toProcess = files.slice(0, remainingSlots);
+
+        for (const file of toProcess) {
+            if (file.size > 10 * 1024 * 1024) {
+                showToast(\`File \${file.name} terlalu besar (maks 10MB)\`, 'error');
+                continue;
+            }
+            try {
+                const base64 = await toBase64(file);
+                uploadedImages.push({ file, base64, url: URL.createObjectURL(file) });
+            } catch (err) {
+                showToast(\`Gagal baca \${file.name}\`, 'error');
+            }
         }
-        referenceImage.value = ''; // Reset so change fires again
-    });
-}
-
-function handleMultipleImages(files) {
-    const slotsAvailable = MAX_IMAGES - imageDataList.length;
-    const filesToAdd = files.slice(0, slotsAvailable);
-
-    if (files.length > slotsAvailable && slotsAvailable > 0) {
-        showToast(`Only ${slotsAvailable} slot(s) remaining`, 'warning');
-    } else if (slotsAvailable === 0) {
-        showToast(`Max ${MAX_IMAGES} images reached`, 'warning');
-        return;
-    }
-
-    filesToAdd.forEach(file => {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            const dataUrl = e.target.result;
-            const base64 = dataUrl.split(',')[1];
-            const entry = {
-                base64,
-                mimeType: file.type,
-                previewUrl: dataUrl
-            };
-            imageDataList.push(entry);
-            renderImageGrid();
-            // Auto-analyze each new image
-            analyzeImage(imageDataList.length - 1);
-        };
-        reader.readAsDataURL(file);
-    });
-}
-
-function clearAllImages() {
-    imageDataList = [];
-    analysisResults = [];
-    renderImageGrid();
-    if (analysisResult) {
-        analysisResult.style.display = 'none';
-    }
-    referenceImage.value = '';
-}
-
-function removeImage(index) {
-    imageDataList.splice(index, 1);
-    analysisResults.splice(index, 1);
-    renderImageGrid();
-    updateAnalysisDisplay();
-}
-
-function renderImageGrid() {
-    if (!imageGrid) return;
-
-    imageGrid.innerHTML = imageDataList.map((img, i) => `
-        <div class="image-thumb">
-            <img src="${img.previewUrl}" alt="Reference ${i + 1}">
-            <button class="remove-thumb-btn" onclick="removeImage(${i})" title="Remove">
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="18" y1="6" x2="6" y2="18"></line>
-                    <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-            </button>
-        </div>
-    `).join('');
-
-    // Show/hide upload box based on capacity
-    if (uploadBox) {
-        uploadBox.style.display = imageDataList.length >= MAX_IMAGES ? 'none' : 'flex';
-    }
-
-    // Update counter
-    if (imageCounter) {
-        if (imageDataList.length > 0) {
-            imageCounter.textContent = `${imageDataList.length}/${MAX_IMAGES} images`;
-        } else {
-            imageCounter.textContent = '';
+        
+        renderImageGrid();
+        
+        // Auto analyze if first image
+        if (uploadedImages.length > 0 && !currentAnalysis && geminiAPI) {
+            analyzeProductImage(uploadedImages[0]);
         }
+        
+        referenceImageInput.value = '';
     }
-}
 
-// ========================================
-// Image Analysis
-// ========================================
+    function renderImageGrid() {
+        imageGrid.innerHTML = '';
+        uploadedImages.forEach((img, index) => {
+            const thumb = document.createElement('div');
+            thumb.className = 'image-thumb';
+            thumb.innerHTML = \`<img src="\${img.url}"><button class="remove-thumb-btn" data-index="\${index}">✕</button>\`;
+            imageGrid.appendChild(thumb);
+        });
+        
+        document.querySelectorAll('.remove-thumb-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const idx = parseInt(e.currentTarget.dataset.index);
+                uploadedImages.splice(idx, 1);
+                if(uploadedImages.length === 0) {
+                    currentAnalysis = null;
+                    analysisResult.style.display = 'none';
+                }
+                renderImageGrid();
+            });
+        });
+        
+        uploadBox.style.display = uploadedImages.length >= maxImages ? 'none' : 'flex';
+        imageCounter.textContent = \`\${uploadedImages.length} / \${maxImages} gambar\`;
+    }
 
-async function analyzeImage(index) {
-    const imgData = imageDataList[index];
-    if (!imgData) return;
-    const apiKey = getApiKey();
-    if (!apiKey) return;
+    function toBase64(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+            reader.onload = () => resolve(reader.result.split(',')[1]);
+            reader.onerror = error => reject(error);
+        });
+    }
 
-    // Show loading
-    if (analysisResult) {
+    async function analyzeProductImage(imgObj) {
+        if (!geminiAPI) return;
+        
         analysisResult.style.display = 'block';
         analysisResult.className = 'analysis-result loading';
-        analysisContent.innerHTML = `
+        analysisContent.innerHTML = \`
             <div class="analysis-loading">
-                <span class="analysis-spinner">🔍</span>
-                <span>Analyzing image ${index + 1}/${imageDataList.length}...</span>
+                <span class="analysis-spinner">⏳</span>
+                <span>Menganalisis produk untuk UGC...</span>
             </div>
-        `;
-    }
+        \`;
 
-    try {
-        const gemini = new GeminiAPI(apiKey);
-        const analysis = await gemini.analyzeImage(imgData.base64, imgData.mimeType);
-        analysisResults[index] = analysis;
-        updateAnalysisDisplay();
-        showToast(`Image ${index + 1} analyzed`, 'success', 2000);
-    } catch (error) {
-        console.error(`Image ${index + 1} analysis failed:`, error);
-        analysisResults[index] = null;
-        updateAnalysisDisplay();
-        showToast(`Image ${index + 1} analysis failed`, 'error');
-    }
-}
-
-async function analyzeAllImages() {
-    for (let i = 0; i < imageDataList.length; i++) {
-        if (!analysisResults[i]) {
-            await analyzeImage(i);
+        try {
+            const desc = ideaInput.value.trim() || 'Analyze this product image';
+            const analysis = await geminiAPI.analyzeImage(imgObj.base64, imgObj.file.type, desc);
+            
+            if (analysis) {
+                currentAnalysis = analysis;
+                analysisResult.className = 'analysis-result success';
+                
+                let html = \`
+                    <div class="analysis-header">
+                        <span class="analysis-icon">📦</span>
+                        <div>
+                            <div class="analysis-category">\${analysis.product_type}</div>
+                        </div>
+                    </div>
+                    <div class="analysis-description">
+                        \${analysis.packaging}
+                    </div>
+                \`;
+                
+                if (analysis.colors && analysis.colors.length) {
+                    html += '<div class="analysis-colors">';
+                    analysis.colors.forEach(c => html += \`<span class="color-tag">\${c}</span>\`);
+                    html += '</div>';
+                }
+                analysisContent.innerHTML = html;
+            } else {
+                throw new Error("Format JSON analisis tidak valid");
+            }
+        } catch (error) {
+            currentAnalysis = null;
+            analysisResult.className = 'analysis-result error';
+            analysisContent.innerHTML = \`
+                <div style="display:flex; justify-content:space-between; align-items:center; color:var(--error); font-size:0.8rem;">
+                    <span>⚠️ \${geminiAPI.friendlyError(error.message)}</span>
+                    <button id="retryAnalysisBtn" class="style-action-btn">Coba Lagi</button>
+                </div>
+            \`;
+            document.getElementById('retryAnalysisBtn').addEventListener('click', () => {
+                analyzeProductImage(uploadedImages[0]);
+            });
         }
     }
-}
 
-function updateAnalysisDisplay() {
-    if (!analysisResult || !analysisContent) return;
+    // --- Generate Logic ---
+    async function handleGenerate() {
+        if (!geminiAPI) {
+            showToast('Silakan masukkan Gemini API Key dulu!', 'error');
+            document.getElementById('apiKeySection').classList.add('key-error');
+            setTimeout(() => document.getElementById('apiKeySection').classList.remove('key-error'), 1000);
+            return;
+        }
 
-    const validAnalyses = analysisResults.filter(a => a != null);
+        const btnOriginalText = btnText.textContent;
+        generateBtn.disabled = true;
+        btnText.textContent = 'Menghasilkan...';
+        outputContainer.innerHTML = '';
+        outputSection.classList.remove('visible');
 
-    if (validAnalyses.length === 0) {
-        analysisResult.style.display = 'none';
-        return;
+        try {
+            if (currentMode === 'product') {
+                const idea = ideaInput.value.trim();
+                if (!idea) throw new Error('Deskripsi produk tidak boleh kosong');
+                
+                const category = document.querySelector('.cat-chip.selected input').value;
+                const selectedStyles = Array.from(document.querySelectorAll('.style-chip.selected'))
+                    .map(chip => chip.dataset.style);
+                
+                if (selectedStyles.length === 0) throw new Error('Pilih minimal 1 tipe konten');
+                
+                renderSkeletons(selectedStyles.length);
+                const results = await geminiAPI.generateProductPrompt(idea, category, selectedStyles, hasReferenceToggle.checked, currentAnalysis);
+                renderResults(results, idea, 'product');
+                
+            } else if (currentMode === 'creator') {
+                const creatorData = {
+                    idea: document.getElementById('charIdea').value.trim(),
+                    ethnicity: document.getElementById('charEthnicity').value.trim(),
+                    age: document.getElementById('charAge').value.trim(),
+                    gender: document.getElementById('charGender').value,
+                    hair: document.getElementById('charHair').value.trim(),
+                    build: document.getElementById('charBuild').value,
+                    vibe: document.getElementById('charVibe').value.trim()
+                };
+                
+                if (!creatorData.idea && !creatorData.ethnicity && !creatorData.age) {
+                    throw new Error('Isi setidaknya niche atau satu detail kreator');
+                }
+                
+                renderSkeletons(1);
+                const result = await geminiAPI.generateCreatorPrompt(creatorData);
+                renderCreatorResult(result, creatorData.idea || 'Custom Creator');
+                
+            } else if (currentMode === 'scene') {
+                const sceneData = {
+                    product: document.getElementById('sceneProduct').value.trim(),
+                    person: document.getElementById('scenePerson').value.trim(),
+                    context: document.getElementById('sceneContext').value.trim(),
+                    action: document.getElementById('sceneAction').value.trim()
+                };
+                
+                if (!sceneData.product || !sceneData.person || !sceneData.context) {
+                    throw new Error('Produk, Kreator, dan Konteks wajib diisi');
+                }
+                
+                const selectedStyles = Array.from(document.querySelectorAll('.style-chip.selected'))
+                    .map(chip => chip.dataset.style);
+                
+                if (selectedStyles.length === 0) throw new Error('Pilih minimal 1 tipe konten');
+                
+                renderSkeletons(selectedStyles.length);
+                const results = await geminiAPI.generateScenePrompt(sceneData, selectedStyles);
+                renderResults(results, sceneData.product, 'scene');
+            }
+            
+            showToast('Selesai! ✨', 'success');
+        } catch (error) {
+            showToast(error.message, 'error');
+            outputSection.classList.remove('visible');
+        } finally {
+            generateBtn.disabled = false;
+            btnText.textContent = btnOriginalText;
+        }
     }
 
-    analysisResult.style.display = 'block';
-    analysisResult.className = 'analysis-result success';
+    function renderSkeletons(count) {
+        outputSection.classList.add('visible');
+        outputContainer.innerHTML = '';
+        for (let i = 0; i < count; i++) {
+            const skel = document.createElement('div');
+            skel.className = 'prompt-card loading';
+            skel.innerHTML = \`
+                <div class="prompt-card-header">
+                    <div class="skeleton-loader"></div>
+                </div>
+                <div class="skeleton-text">
+                    <div class="skeleton-line" style="width: 100%"></div>
+                    <div class="skeleton-line" style="width: 90%"></div>
+                    <div class="skeleton-line" style="width: 95%"></div>
+                    <div class="skeleton-line" style="width: 60%"></div>
+                </div>
+            \`;
+            outputContainer.appendChild(skel);
+        }
+    }
 
-    const htmlParts = validAnalyses.map((analysis, i) => {
-        const icon = CATEGORY_ICONS[analysis.category] || '🔍';
-        const colorsHTML = analysis.colors && analysis.colors.length > 0
-            ? `<div class="analysis-colors">${analysis.colors.map(c => `<span class="color-tag">${escapeHTML(c)}</span>`).join('')}</div>`
-            : '';
-        return `
-            <div class="analysis-item">
-                <div class="analysis-header">
-                    <span class="analysis-icon">${icon}</span>
-                    <div class="analysis-info">
-                        <span class="analysis-category">${escapeHTML(analysis.category.charAt(0).toUpperCase() + analysis.category.slice(1))}</span>
+    function renderResults(results, sourcePrompt, type) {
+        outputContainer.innerHTML = '';
+        const timestamp = new Date().toISOString();
+        
+        for (const [style, text] of Object.entries(results)) {
+            const isError = text.startsWith('Error');
+            const card = document.createElement('div');
+            card.className = isError ? 'prompt-card' : 'prompt-card refined';
+            
+            const words = isError ? 0 : text.split(/\\s+/).filter(w => w.length > 0).length;
+            
+            card.innerHTML = \`
+                <div class="prompt-card-header">
+                    <div class="prompt-style-wrapper">
+                        <span class="prompt-style-tag">\${getStyleLabel(style)}</span>
+                        \${!isError ? '<span class="refine-badge">UGC OPTIMIZED</span>' : ''}
+                    </div>
+                    <div class="prompt-meta">
+                        \${!isError ? \`<span class="word-count">\${words} kata</span>\` : ''}
+                        <button class="copy-btn" data-text="\${escapeHTML(text)}">Salin</button>
                     </div>
                 </div>
-                <p class="analysis-description">${escapeHTML(analysis.description)}</p>
-                ${colorsHTML}
-            </div>
-        `;
-    });
-
-    analysisContent.innerHTML = htmlParts.join('');
-}
-
-// ========================================
-// Prompt Generation (AI-Powered)
-// ========================================
-
-async function generatePrompts() {
-    const apiKey = getApiKey();
-    if (!apiKey) {
-        showToast('Tambahkan API key Gemini dulu!', 'warning');
-        expandApiKeySection();
-        return;
-    }
-
-    const idea = ideaInput.value.trim();
-
-    if (!idea) {
-        showToast('Please enter your idea first!', 'warning');
-        ideaInput.focus();
-        return;
-    }
-
-    const selectedStyles = getSelectedStyles();
-
-    if (selectedStyles.length === 0) {
-        showToast('Please select at least one style!', 'warning');
-        return;
-    }
-
-    const useReference = hasReference.checked;
-
-    // Show loading state
-    generateBtn.disabled = true;
-    btnText.textContent = 'Generating with AI...';
-
-    // Clear previous output
-    outputContainer.innerHTML = '';
-    outputSection.classList.add('visible');
-
-    // If reference images exist but not all analyzed, analyze them first
-    let combinedAnalysis = null;
-    if (useReference && imageDataList.length > 0) {
-        const unanalyzed = imageDataList.some((_, i) => !analysisResults[i]);
-        if (unanalyzed) {
-            btnText.textContent = 'Analyzing reference images...';
-            await analyzeAllImages();
-            btnText.textContent = 'Generating with AI...';
+                <div class="prompt-text">\${isError ? \`<span style="color:var(--error)">\${escapeHTML(text)}</span>\` : escapeHTML(text)}</div>
+            \`;
+            outputContainer.appendChild(card);
+            
+            if (!isError) {
+                addToHistory({ type, style: getStyleLabel(style), source: sourcePrompt, result: text, time: timestamp });
+            }
         }
-
-        // Combine all valid analyses into one merged analysis
-        const validAnalyses = analysisResults.filter(a => a != null);
-        if (validAnalyses.length > 0) {
-            combinedAnalysis = {
-                category: validAnalyses[0].category,
-                layer: validAnalyses[0].layer,
-                description: validAnalyses.map((a, i) => `[Image ${i + 1}] ${a.description}`).join(' | '),
-                colors: [...new Set(validAnalyses.flatMap(a => a.colors || []))],
-                materials: [...new Set(validAnalyses.flatMap(a => a.materials || []))],
-                keywords: validAnalyses.map(a => a.keywords).filter(Boolean).join(', ')
-            };
-        }
+        setupCopyButtons(outputContainer);
     }
 
-    // Show loading cards
-    selectedStyles.forEach(style => {
-        const loadingCard = createLoadingCard(STYLE_LABELS[style]);
-        outputContainer.appendChild(loadingCard);
-    });
-
-    // Scroll to output
-    outputSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-    // Initialize Gemini API
-    const gemini = new GeminiAPI(apiKey);
-
-    // Generate prompts for each style (pass combined analysis if available)
-    const generatedResults = [];
-    for (let i = 0; i < selectedStyles.length; i++) {
-        const style = selectedStyles[i];
-
-        try {
-            const prompt = await gemini.generatePrompt(idea, [style], useReference, combinedAnalysis);
-            const generatedText = prompt[style];
-            generatedResults.push({ style, label: STYLE_LABELS[style], text: generatedText, idea, isRefine: false });
-
-            // Replace loading card with result
-            const cards = outputContainer.querySelectorAll('.prompt-card');
-            cards[i].outerHTML = createPromptCardHTML(STYLE_LABELS[style], generatedText, false, style, idea);
-        } catch (error) {
-            const errorText = `Error: ${error.message}`;
-            generatedResults.push({ style, label: STYLE_LABELS[style], text: errorText, idea, isRefine: false });
-
-            const cards = outputContainer.querySelectorAll('.prompt-card');
-            cards[i].outerHTML = createPromptCardHTML(STYLE_LABELS[style], errorText, false, style, idea);
-        }
-    }
-
-    // Save to history
-    saveToHistory(generatedResults);
-
-    // Reset button
-    generateBtn.disabled = false;
-    btnText.textContent = 'Generate Prompts';
-    showToast(`${selectedStyles.length} prompt(s) generated!`, 'success');
-}
-
-// ========================================
-// Prompt Refinement (AI-Powered)
-// ========================================
-
-async function refinePrompts() {
-    const apiKey = getApiKey();
-    if (!apiKey) {
-        showToast('Tambahkan API key Gemini dulu!', 'warning');
-        expandApiKeySection();
-        return;
-    }
-
-    const rawPrompt = ideaInput.value.trim();
-
-    if (!rawPrompt) {
-        showToast('Please paste your prompt to refine!', 'warning');
-        ideaInput.focus();
-        return;
-    }
-
-    const selectedStyles = getSelectedStyles();
-
-    if (selectedStyles.length === 0) {
-        showToast('Please select at least one target style!', 'warning');
-        return;
-    }
-
-    // Show loading state
-    generateBtn.disabled = true;
-    btnText.textContent = 'Refining with AI...';
-
-    // Clear previous output
-    outputContainer.innerHTML = '';
-    outputSection.classList.add('visible');
-
-    // Show loading cards
-    selectedStyles.forEach(style => {
-        const loadingCard = createLoadingCard(STYLE_LABELS[style], true);
-        outputContainer.appendChild(loadingCard);
-    });
-
-    // Scroll to output
-    outputSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-    // Initialize Gemini API
-    const gemini = new GeminiAPI(apiKey);
-
-    // Refine prompt for each style
-    const refinedResults = [];
-    for (let i = 0; i < selectedStyles.length; i++) {
-        const style = selectedStyles[i];
-
-        try {
-            const result = await gemini.refinePrompt(rawPrompt, [style]);
-            const refinedText = result[style];
-            refinedResults.push({ style, label: STYLE_LABELS[style], text: refinedText, idea: rawPrompt, isRefine: true });
-
-            // Replace loading card with result
-            const cards = outputContainer.querySelectorAll('.prompt-card');
-            cards[i].outerHTML = createPromptCardHTML(STYLE_LABELS[style], refinedText, true, style, rawPrompt);
-        } catch (error) {
-            const errorText = `Error: ${error.message}`;
-            refinedResults.push({ style, label: STYLE_LABELS[style], text: errorText, idea: rawPrompt, isRefine: true });
-
-            const cards = outputContainer.querySelectorAll('.prompt-card');
-            cards[i].outerHTML = createPromptCardHTML(STYLE_LABELS[style], errorText, true, style, rawPrompt);
-        }
-    }
-
-    // Save to history
-    saveToHistory(refinedResults);
-
-    // Reset button
-    generateBtn.disabled = false;
-    btnText.textContent = 'Refine Prompt';
-    showToast(`${selectedStyles.length} prompt(s) refined!`, 'success');
-}
-
-// ========================================
-// Regenerate Single Prompt
-// ========================================
-
-async function regeneratePrompt(button, styleKey, originalIdea, isRefine, isCharacter = false) {
-    const card = button.closest('.prompt-card');
-    const promptText = card.querySelector('.prompt-text');
-    const regenBtn = button;
-
-    // Show loading state
-    regenBtn.disabled = true;
-    regenBtn.textContent = '⏳';
-    promptText.style.opacity = '0.4';
-    promptText.textContent = isCharacter ? 'Regenerating character...' : isRefine ? 'Refining...' : 'Regenerating...';
-
-    try {
-        const gemini = new GeminiAPI(getApiKey());
-        let newText;
-
-        if (isCharacter) {
-            // Use same path as first generation for consistency
-            const characterData = getCharacterData();
-            const result = await gemini.generateCharacterPrompt(characterData, [styleKey]);
-            const styleResult = result[styleKey];
-            const displayText = styleResult.parsed
-                ? "🎯 FORMATTED OUTPUT:\n" + styleResult.display + "\n\n📦 JSON DATA:\n" + JSON.stringify(styleResult.parsed, null, 2)
-                : (styleResult.raw || 'No output');
-            const rawJSON = styleResult.raw || displayText;
-            card.outerHTML = createCharacterCardHTML(STYLE_LABELS[styleKey], displayText, rawJSON, styleKey, originalIdea);
-        } else if (isRefine) {
-            const result = await gemini.refinePrompt(originalIdea, [styleKey]);
-            newText = result[styleKey];
+    function renderCreatorResult(result, sourcePrompt) {
+        outputContainer.innerHTML = '';
+        const card = document.createElement('div');
+        card.className = 'prompt-card character';
+        
+        const isError = result.raw.startsWith('Error');
+        
+        if (isError) {
+            card.innerHTML = \`
+                <div class="prompt-card-header">
+                    <span class="prompt-style-tag">KREATOR</span>
+                </div>
+                <div class="prompt-text" style="color:var(--error)">\${escapeHTML(result.raw)}</div>
+            \`;
+        } else if (result.parsed) {
+            const p = result.parsed;
+            const promptText = p.image_prompt || '';
+            const words = promptText.split(/\\s+/).filter(w => w.length > 0).length;
+            
+            card.innerHTML = \`
+                <div class="prompt-card-header">
+                    <div class="prompt-style-wrapper">
+                        <span class="prompt-style-tag">KREATOR</span>
+                        <span class="character-badge">\${escapeHTML(p.creator_profile?.niche || 'UGC CREATOR')}</span>
+                    </div>
+                    <div class="prompt-meta">
+                        <span class="word-count">\${words} kata</span>
+                        <button class="copy-btn" data-text="\${escapeHTML(promptText)}">Salin Prompt</button>
+                    </div>
+                </div>
+                <div class="prompt-text" style="margin-bottom:1rem; font-weight:500;">\${escapeHTML(promptText)}</div>
+                <div style="border-top:1px dashed var(--border); padding-top:1rem; margin-top:1rem;">
+                    <div style="font-size:0.7rem; font-weight:700; color:var(--text-muted); margin-bottom:0.5rem; text-transform:uppercase;">DNA Profiling JSON</div>
+                    <div class="character-dna-display">\${escapeHTML(JSON.stringify(p, null, 2))}</div>
+                </div>
+            \`;
+            addToHistory({ type: 'creator', style: 'Kreator', source: sourcePrompt, result: promptText, data: p, time: new Date().toISOString() });
         } else {
-            const useReference = hasReference.checked;
-            const result = await gemini.generatePrompt(originalIdea, [styleKey], useReference, null);
-            newText = result[styleKey];
+            // Fallback raw text
+            card.innerHTML = \`
+                <div class="prompt-card-header">
+                    <span class="prompt-style-tag">KREATOR (RAW)</span>
+                    <button class="copy-btn" data-text="\${escapeHTML(result.raw)}">Salin</button>
+                </div>
+                <div class="prompt-text">\${escapeHTML(result.raw)}</div>
+            \`;
         }
-
-        // Update card content
-        card.outerHTML = createPromptCardHTML(STYLE_LABELS[styleKey], newText, isRefine, styleKey, originalIdea, isCharacter);
-        showToast('Prompt regenerated!', 'success', 2000);
-    } catch (error) {
-        promptText.textContent = `Error: ${error.message}`;
-        promptText.style.opacity = '1';
-        regenBtn.disabled = false;
-        regenBtn.textContent = '🔄';
-        showToast('Regeneration failed', 'error');
-    }
-}
-
-// ========================================
-// Character Data & Generation
-// ========================================
-
-function getCharacterData() {
-    return {
-        idea: document.getElementById('charIdea')?.value || '',
-        gender: document.getElementById('charGender')?.value || '',
-        ethnicity: document.getElementById('charEthnicity')?.value || '',
-        age: document.getElementById('charAge')?.value || '',
-        hair: document.getElementById('charHair')?.value || '',
-        eyes: document.getElementById('charEyes')?.value || '',
-        build: document.getElementById('charBuild')?.value || '',
-        skinTone: document.getElementById('charSkinTone')?.value || '',
-        distinctive: document.getElementById('charDistinctive')?.value || '',
-        vibe: document.getElementById('charVibe')?.value || ''
-    };
-}
-
-function hasAnyCharacterData(data) {
-    return Object.values(data).some(v => v && v.trim().length > 0);
-}
-
-function characterDataToSummary(data) {
-    const parts = [];
-    if (data.idea) parts.push(`Idea: ${data.idea}`);
-    if (data.gender) parts.push(data.gender);
-    if (data.ethnicity) parts.push(data.ethnicity);
-    if (data.age) parts.push(`age ${data.age}`);
-    if (data.hair) parts.push(`hair: ${data.hair}`);
-    if (data.eyes) parts.push(`eyes: ${data.eyes}`);
-    if (data.build) parts.push(`build: ${data.build}`);
-    if (data.skinTone) parts.push(`skin: ${data.skinTone}`);
-    if (data.distinctive) parts.push(data.distinctive);
-    if (data.vibe) parts.push(data.vibe);
-    return parts.join(', ');
-}
-
-async function generateCharacterPrompts() {
-    const apiKey = getApiKey();
-    if (!apiKey) {
-        showToast('Tambahkan API key Gemini dulu!', 'warning');
-        expandApiKeySection();
-        return;
+        outputContainer.appendChild(card);
+        setupCopyButtons(outputContainer);
     }
 
-    const characterData = getCharacterData();
-
-    if (!hasAnyCharacterData(characterData)) {
-        showToast('Fill in at least one character field!', 'warning');
-        return;
+    function getStyleLabel(key) {
+        const map = {
+            'igFeed': 'IG Feed', 'tiktok': 'TikTok', 'carousel': 'Carousel',
+            'marketplace': 'Marketplace', 'selfie': 'Selfie', 'beforeAfter': 'Before/After',
+            'unboxing': 'Unboxing', 'lifestyle': 'Lifestyle'
+        };
+        return map[key] || key;
     }
 
-    // Character mode always uses 'maximum' as the base fidelity style
-    const selectedStyles = ['maximum'];
+    // --- History & Utils ---
+    function addToHistory(item) {
+        appHistory.unshift(item);
+        if (appHistory.length > 30) appHistory.pop();
+        saveHistory();
+        renderHistory();
+    }
 
-    // Show loading state
-    generateBtn.disabled = true;
-    btnText.textContent = 'Forging Character...';
-
-    // Clear previous output
-    outputContainer.innerHTML = '';
-    outputSection.classList.add('visible');
-
-    // Show loading skeleton cards
-    selectedStyles.forEach(style => {
-        const loadingCard = createLoadingCard(STYLE_LABELS[style], false);
-        outputContainer.appendChild(loadingCard);
-    });
-
-    // Scroll to output
-    outputSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-    const gemini = new GeminiAPI(apiKey);
-    const generatedResults = [];
-    const characterSummary = characterDataToSummary(characterData);
-
-    for (let i = 0; i < selectedStyles.length; i++) {
-        const style = selectedStyles[i];
-
-        try {
-            const result = await gemini.generateCharacterPrompt(characterData, [style]);
-            const styleResult = result[style];
-            // Show formatted display and JSON if available, else raw text
-            const displayText = styleResult.parsed
-                ? "🎯 FORMATTED OUTPUT:\n" + styleResult.display + "\n\n📦 JSON DATA:\n" + JSON.stringify(styleResult.parsed, null, 2)
-                : (styleResult.raw || 'No output');
-            const rawJSON = styleResult.raw || displayText;
-            generatedResults.push({ style, label: STYLE_LABELS[style], text: displayText, idea: characterSummary, isRefine: false, isCharacter: true });
-
-            const cards = outputContainer.querySelectorAll('.prompt-card');
-            cards[i].outerHTML = createCharacterCardHTML(STYLE_LABELS[style], displayText, rawJSON, style, characterSummary);
-        } catch (error) {
-            const errorText = `Error: ${error.message}`;
-            generatedResults.push({ style, label: STYLE_LABELS[style], text: errorText, idea: characterSummary, isRefine: false, isCharacter: true });
-
-            const cards = outputContainer.querySelectorAll('.prompt-card');
-            cards[i].outerHTML = createCharacterCardHTML(STYLE_LABELS[style], errorText, errorText, style, characterSummary);
+    function saveHistory() { localStorage.setItem('promptgen_history_v3', JSON.stringify(appHistory)); }
+    
+    function loadHistory() {
+        const saved = localStorage.getItem('promptgen_history_v3');
+        if (saved) {
+            try { appHistory = JSON.parse(saved); } catch (e) { appHistory = []; }
         }
+        renderHistory();
     }
 
-    // Save to history
-    saveToHistory(generatedResults);
-
-    generateBtn.disabled = false;
-    btnText.textContent = 'Generate Character Prompt';
-    showToast(`${selectedStyles.length} character DNA generated!`, 'success');
-}
-
-// ========================================
-// Character Card HTML (special display)
-// ========================================
-
-function createCharacterCardHTML(styleLabel, displayText, rawJSON, styleKey, originalIdea) {
-    const safeIdea = escapeHTML(originalIdea);
-    const safeStyle = escapeHTML(styleKey);
-    const encodedRaw = encodeURIComponent(rawJSON);
-    const lineCount = displayText.split('\n').length;
-
-    return `
-        <div class="prompt-card character" data-style="${safeStyle}" data-idea="${safeIdea}" data-refine="false" data-character="true" data-raw="${encodedRaw}">
-            <div class="prompt-card-header">
-                <div class="prompt-style-wrapper">
-                    <span class="prompt-style-tag">${escapeHTML(styleLabel)}</span>
-                    <span class="character-badge">CHARACTER DNA</span>
-                </div>
-                <div class="prompt-meta">
-                    <span class="word-count">${lineCount} lines</span>
-                    <button class="regen-btn" title="Regenerate">🔄</button>
-                    <button class="copy-btn copy-json-btn">📋 Copy JSON</button>
-                </div>
-            </div>
-            <pre class="prompt-text character-dna-display">${escapeHTML(displayText)}</pre>
-        </div>
-    `;
-}
-
-// ========================================
-// UI Components
-// ========================================
-
-function createLoadingCard(styleLabel, isRefine = false) {
-    const card = document.createElement('div');
-    card.className = 'prompt-card loading';
-
-    card.innerHTML = `
-        <div class="prompt-card-header">
-            <span class="prompt-style-tag">${isRefine ? '✏️ ' : ''}${styleLabel}</span>
-            <div class="prompt-meta">
-                <div class="skeleton-loader"></div>
-            </div>
-        </div>
-        <div class="skeleton-text">
-            <div class="skeleton-line" style="width: 100%"></div>
-            <div class="skeleton-line" style="width: 95%"></div>
-            <div class="skeleton-line" style="width: 88%"></div>
-            <div class="skeleton-line" style="width: 70%"></div>
-        </div>
-    `;
-
-    return card;
-}
-
-function createPromptCardHTML(styleLabel, promptText, isRefine = false, styleKey = '', originalIdea = '', isCharacter = false) {
-    const wordCount = promptText.split(/\s+/).length;
-    let badge = '';
-    if (isCharacter) badge = '<span class="character-badge">CHARACTER</span>';
-    else if (isRefine) badge = '<span class="refine-badge">REFINED</span>';
-
-    const safeIdea = escapeHTML(originalIdea);
-    const safeText = escapeHTML(promptText);
-    const safeStyleKey = escapeHTML(styleKey);
-
-    let cardClass = 'prompt-card';
-    if (isCharacter) cardClass += ' character';
-    else if (isRefine) cardClass += ' refined';
-
-    return `
-        <div class="${cardClass}" data-style="${safeStyleKey}" data-idea="${safeIdea}" data-refine="${isRefine}" data-character="${isCharacter}">
-            <div class="prompt-card-header">
-                <div class="prompt-style-wrapper">
-                    <span class="prompt-style-tag">${escapeHTML(styleLabel)}</span>
-                    ${badge}
-                </div>
-                <div class="prompt-meta">
-                    <span class="word-count">${wordCount} words</span>
-                    <button class="regen-btn" title="Regenerate">🔄</button>
-                    <button class="copy-btn">📋 Copy</button>
-                </div>
-            </div>
-            <p class="prompt-text">${safeText}</p>
-        </div>
-    `;
-}
-
-// ========================================
-// Copy Functions
-// ========================================
-
-// Generate Grid button
-document.getElementById('generateGridBtn')?.addEventListener('click', generateCharacterGrid);
-
-// Delegated event listeners for prompt cards (no inline onclick)
-document.addEventListener('click', (e) => {
-    const copyBtn = e.target.closest('.prompt-card .copy-btn');
-    const regenBtn = e.target.closest('.prompt-card .regen-btn');
-
-    if (copyBtn) {
-        const card = copyBtn.closest('.prompt-card');
-        const isCharacter = card.dataset.character === 'true';
-        // For character cards, decode the URI-encoded raw JSON; for others copy displayed text
-        const text = isCharacter && card.dataset.raw
-            ? decodeURIComponent(card.dataset.raw)
-            : card.querySelector('.prompt-text').textContent;
-        navigator.clipboard.writeText(text).then(() => {
-            copyBtn.textContent = '✅ Copied!';
-            copyBtn.classList.add('copied');
-            const msg = isCharacter ? 'DNA JSON copied!' : 'Prompt copied to clipboard';
-            showToast(msg, 'success', 1500);
-            setTimeout(() => {
-                copyBtn.textContent = isCharacter ? '📋 Copy JSON' : '📋 Copy';
-                copyBtn.classList.remove('copied');
-            }, 2000);
-        });
-    }
-
-    if (regenBtn) {
-        const card = regenBtn.closest('.prompt-card');
-        const styleKey = card.dataset.style;
-        const originalIdea = card.dataset.idea;
-        const isRefine = card.dataset.refine === 'true';
-        const isCharacter = card.dataset.character === 'true';
-        regeneratePrompt(regenBtn, styleKey, originalIdea, isRefine, isCharacter);
-    }
-
-    // History copy button
-    const histCopyBtn = e.target.closest('.history-prompt .copy-btn');
-    if (histCopyBtn) {
-        const histPrompt = histCopyBtn.closest('.history-prompt');
-        const text = histPrompt.querySelector('.history-prompt-text').textContent;
-        navigator.clipboard.writeText(text).then(() => {
-            histCopyBtn.textContent = '✅';
-            showToast('Copied from history', 'success', 1500);
-            setTimeout(() => { histCopyBtn.textContent = '📋 Copy'; }, 2000);
-        });
-    }
-});
-
-// Legacy function kept for compatibility
-function copyPrompt(button) {
-    // Now handled by delegated event listener above
-}
-
-function copyAllPrompts() {
-    const prompts = [];
-    document.querySelectorAll('#outputContainer .prompt-card').forEach(card => {
-        const style = card.querySelector('.prompt-style-tag').textContent;
-        const text = card.querySelector('.prompt-text').textContent;
-        prompts.push(`${style}\n${text}`);
-    });
-
-    if (prompts.length === 0) {
-        showToast('No prompts to copy', 'warning');
-        return;
-    }
-
-    const allText = prompts.join('\n\n---\n\n');
-
-    navigator.clipboard.writeText(allText).then(() => {
-        showToast(`${prompts.length} prompt(s) copied!`, 'success');
-    });
-}
-
-// ========================================
-// Export Function
-// ========================================
-
-function exportPrompts() {
-    const prompts = [];
-    document.querySelectorAll('#outputContainer .prompt-card').forEach(card => {
-        const style = card.querySelector('.prompt-style-tag').textContent;
-        const text = card.querySelector('.prompt-text').textContent;
-        prompts.push(`${style}\n${'='.repeat(40)}\n${text}`);
-    });
-
-    if (prompts.length === 0) {
-        showToast('No prompts to export', 'warning');
-        return;
-    }
-
-    const header = `PromptGen AI - Generated Prompts\nDate: ${new Date().toLocaleString()}\n${'='.repeat(50)}\n\n`;
-    const content = header + prompts.join('\n\n---\n\n');
-
-    const blob = new Blob([content], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `promptgen-${Date.now()}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
-
-    showToast('Prompts exported!', 'success');
-}
-
-// ========================================
-// Prompt History (localStorage)
-// ========================================
-
-const HISTORY_KEY = 'promptgen_history';
-const MAX_HISTORY = 50;
-
-function getHistory() {
-    try {
-        return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
-    } catch {
-        return [];
-    }
-}
-
-function saveToHistory(results) {
-    const history = getHistory();
-    const entry = {
-        id: Date.now(),
-        timestamp: new Date().toISOString(),
-        mode: currentMode,
-        idea: ideaInput.value.trim(),
-        prompts: results.map(r => ({
-            style: r.style,
-            label: r.label,
-            text: r.text
-        }))
-    };
-    history.unshift(entry);
-    // Keep only the latest entries
-    if (history.length > MAX_HISTORY) history.length = MAX_HISTORY;
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
-    renderHistory();
-}
-
-function renderHistory() {
-    const history = getHistory();
-
-    if (history.length === 0) {
-        historySection.style.display = 'none';
-        return;
-    }
-
-    historySection.style.display = 'block';
-    historyContainer.innerHTML = history.map(entry => {
-        const time = new Date(entry.timestamp).toLocaleString();
-        const modeIcon = entry.mode === 'refine' ? '✏️' : entry.mode === 'character' ? '🧬' : '⚡';
-        const modeLabel = entry.mode === 'refine' ? 'Refined' : entry.mode === 'character' ? 'Character' : 'Generated';
-        const promptsHTML = entry.prompts.map(p => `
-            <div class="history-prompt">
-                <span class="history-prompt-style">${escapeHTML(p.label)}</span>
-                <p class="history-prompt-text">${escapeHTML(p.text)}</p>
-                <button class="copy-btn">📋 Copy</button>
-            </div>
-        `).join('');
-
-        return `
-            <div class="history-card">
+    function renderHistory() {
+        if (appHistory.length === 0) {
+            historySection.style.display = 'none';
+            return;
+        }
+        historySection.style.display = 'block';
+        historyContainer.innerHTML = '';
+        
+        appHistory.forEach((item) => {
+            const card = document.createElement('div');
+            card.className = 'history-card';
+            
+            const d = new Date(item.time);
+            const timeStr = \`\${d.getDate()}/\${d.getMonth()+1} \${d.getHours()}:\${d.getMinutes().toString().padStart(2,'0')}\`;
+            
+            let label = item.type === 'creator' ? '🧬 Kreator' : (item.type === 'scene' ? '🎬 Scene' : '📦 Produk');
+            
+            card.innerHTML = \`
                 <div class="history-card-header">
-                    <span class="history-mode">${modeIcon} ${escapeHTML(modeLabel)}</span>
-                    <span class="history-time">${escapeHTML(time)}</span>
+                    <span class="history-mode">\${label}</span>
+                    <span class="history-time">\${timeStr}</span>
                 </div>
-                <p class="history-idea">"${escapeHTML(entry.idea.substring(0, 100))}${entry.idea.length > 100 ? '...' : ''}"</p>
-                <div class="history-prompts">${promptsHTML}</div>
-            </div>
-        `;
-    }).join('');
-}
-
-// copyHistoryPrompt is now handled by delegated event listener
-function copyHistoryPrompt() { }
-
-function clearHistory() {
-    localStorage.removeItem(HISTORY_KEY);
-    historySection.style.display = 'none';
-    showToast('History cleared', 'info');
-}
-
-// ========================================
-// Event Listeners
-// ========================================
-
-generateBtn.addEventListener('click', () => {
-    if (currentMode === 'character') {
-        generateCharacterPrompts();
-    } else {
-        generatePrompts();
+                <div class="history-idea">\${escapeHTML(item.source).substring(0, 80)}\${item.source.length > 80 ? '...' : ''}</div>
+                <div class="history-prompt">
+                    <span class="history-prompt-style">\${item.style}</span>
+                    <div class="history-prompt-text">\${escapeHTML(item.result)}</div>
+                    <button class="copy-btn" data-text="\${escapeHTML(item.result)}">Salin Prompt</button>
+                </div>
+            \`;
+            historyContainer.appendChild(card);
+        });
+        setupCopyButtons(historyContainer);
     }
-});
-copyAllBtn.addEventListener('click', copyAllPrompts);
-exportBtn.addEventListener('click', exportPrompts);
-clearHistoryBtn.addEventListener('click', clearHistory);
 
-// Generate on Ctrl+Enter
-ideaInput.addEventListener('keydown', (e) => {
-    if (e.ctrlKey && e.key === 'Enter') {
-        if (currentMode === 'character') {
-            generateCharacterPrompts();
-        } else {
-            generatePrompts();
+    function setupCopyButtons(container) {
+        container.querySelectorAll('.copy-btn').forEach(btn => {
+            btn.addEventListener('click', async (e) => {
+                const text = e.target.dataset.text;
+                try {
+                    await navigator.clipboard.writeText(text);
+                    const orig = e.target.textContent;
+                    e.target.textContent = 'Tersalin!';
+                    e.target.classList.add('copied');
+                    setTimeout(() => {
+                        e.target.textContent = orig;
+                        e.target.classList.remove('copied');
+                    }, 2000);
+                } catch (err) {
+                    showToast('Gagal menyalin', 'error');
+                }
+            });
+        });
+    }
+
+    async function copyAllOutput() {
+        const textToCopy = Array.from(outputContainer.querySelectorAll('.prompt-card'))
+            .map(card => {
+                const tag = card.querySelector('.prompt-style-tag')?.textContent || '';
+                const text = card.querySelector('.copy-btn')?.dataset.text || '';
+                return \`### \${tag}\\n\${text}\\n\`;
+            }).join('\\n');
+            
+        if (!textToCopy) return showToast('Tidak ada yang bisa disalin', 'error');
+        
+        try {
+            await navigator.clipboard.writeText(textToCopy);
+            showToast('Semua berhasil disalin!', 'success');
+        } catch (err) {
+            showToast('Gagal menyalin semua', 'error');
         }
     }
-});
 
-// Load history on startup
-renderHistory();
-
-// ========================================
-// BYOK: API Key Event Listeners
-// ========================================
-
-const apiKeyInput = document.getElementById('apiKeyInput');
-const saveApiKeyBtn = document.getElementById('saveApiKeyBtn');
-const toggleKeyVisibility = document.getElementById('toggleKeyVisibility');
-const changeApiKeyBtn = document.getElementById('changeApiKeyBtn');
-
-apiKeyInput.addEventListener('input', () => {
-    saveApiKeyBtn.disabled = apiKeyInput.value.length < 10;
-});
-
-saveApiKeyBtn.addEventListener('click', () => {
-    const key = apiKeyInput.value.trim();
-    if (!/^AIza[0-9A-Za-z_-]{35}$/.test(key)) {
-        showToast('Format kunci salah — harus dimulai dengan AIza (39 karakter)', 'warning');
-        return;
+    function exportOutput() {
+        const textToExport = Array.from(outputContainer.querySelectorAll('.prompt-card'))
+            .map(card => {
+                const tag = card.querySelector('.prompt-style-tag')?.textContent || '';
+                const text = card.querySelector('.copy-btn')?.dataset.text || '';
+                return \`### \${tag}\\n\${text}\\n\`;
+            }).join('\\n');
+            
+        if (!textToExport) return showToast('Tidak ada hasil untuk diexport', 'error');
+        
+        const blob = new Blob([textToExport], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = \`UGC_Prompts_\${new Date().getTime()}.txt\`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
     }
-    saveApiKey(key);
-    apiKeyInput.value = '';
-    document.getElementById('apiKeySection').classList.remove('key-error');
-    collapseApiKeySection();
-    document.getElementById('generateBtn').disabled = false;
-    showToast('API key tersimpan! ✅', 'success');
-});
 
-toggleKeyVisibility.addEventListener('click', () => {
-    apiKeyInput.type = apiKeyInput.type === 'password' ? 'text' : 'password';
-});
+    function escapeHTML(str) {
+        if (!str) return '';
+        return str.replace(/[&<>'"]/g, tag => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+        }[tag]));
+    }
 
-changeApiKeyBtn.addEventListener('click', () => {
-    expandApiKeySection();
-    apiKeyInput.placeholder = `Current: ${getKeyPreview(getApiKey())}`;
-});
-
-// BYOK: Set initial key state on load
-checkApiKey();
-
-// ========================================
-// API Retry UX Listener
-// ========================================
-
-window.addEventListener('api-retry', (e) => {
-    const { attempt, maxRetries, waitMs } = e.detail;
-    showToast(`Rate limited — auto-retrying (${attempt}/${maxRetries})...`, 'warning', waitMs);
+    function showToast(message, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        toast.className = \`toast toast-\${type}\`;
+        
+        let icon = 'ℹ️';
+        if (type === 'success') icon = '✅';
+        if (type === 'error') icon = '⚠️';
+        if (type === 'warning') icon = '⚡';
+        
+        toast.innerHTML = \`<span class="toast-icon">\${icon}</span><span class="toast-message">\${message}</span>\`;
+        container.appendChild(toast);
+        
+        requestAnimationFrame(() => toast.classList.add('toast-visible'));
+        
+        setTimeout(() => {
+            toast.classList.remove('toast-visible');
+            toast.classList.add('toast-exit');
+            setTimeout(() => {
+                if(container.contains(toast)) container.removeChild(toast);
+            }, 300);
+        }, 3000);
+    }
 });
